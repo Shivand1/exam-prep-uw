@@ -164,3 +164,17 @@ h1.page-title{font-size:30px;margin:4px 0 6px;letter-spacing:-.02em}
 .wcard .wc-sub{font-size:13px;color:var(--muted)}
 .wcard .wc-stat{font-size:12.5px;color:var(--ink-soft);margin-top:8px}
 .kbd{font-family:ui-monospace,monospace;font-size:12px;background:var(--panel-2);border:1px solid var(--line);border-radius:5px;padding:1px 6px}
+
+/* ===== rendered math ===== */
+.content sup,.msg sup{font-size:.72em;vertical-align:super;line-height:0}
+.content sub,.msg sub{font-size:.72em;vertical-align:sub;line-height:0}
+/* bracketed matrix */
+.matrix{display:inline-flex;align-items:stretch;vertical-align:middle;margin:0 3px;font-family:ui-monospace,Menlo,monospace}
+.matrix .mbrk{display:flex;align-items:center;font-size:1.9em;line-height:1;color:var(--ink);font-weight:300}
+.matrix .mgrid{display:inline-grid;gap:2px 14px;padding:3px 6px;text-align:right}
+.matrix .mcell{padding:0 2px;color:var(--ink)}
+/* make math-y figures sit nicely */
+figure.fig{margin:18px 0;text-align:center}
+figure.fig img{max-width:100%;border:1px solid var(--line);border-radius:12px;background:#fff}
+figure.fig figcaption{color:var(--muted);font-size:13px;margin-top:7px}
+.content img, .msg img{max-width:100%}

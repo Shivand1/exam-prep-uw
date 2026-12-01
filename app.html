@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Exam Prep · ECE 150 · ECE 105 · MATH 115 · MATH 117</title>
 <link rel="stylesheet" href="app.css">
+<script src="mathfmt.js"></script>
 </head>
 <body>
 <div class="app">
@@ -133,8 +134,9 @@ function renderStudy(){
       <button class="toggle ${state.guideMode==="guide"?"active":""}" id="tg-guide">📋 Study Guide</button>
       <button class="toggle ${state.guideMode==="deep"?"active":""}" id="tg-deep">📖 In-Depth</button>
     </div>
-    <div class="content">${html}</div>
+    <div class="content" id="studyContent">${html}</div>
   `;
+  if(window.MathFmt) MathFmt.prettify($("#studyContent"));
   $("#tg-guide").onclick=()=>{state.guideMode="guide";renderStudy();};
   $("#tg-deep").onclick =()=>{state.guideMode="deep"; renderStudy();};
 }
@@ -284,6 +286,7 @@ function renderQuiz(){
       <button class="btn-primary" id="revealBtn">${state.revealed?"Hide solution":"Show solution"}</button>
       <button class="btn-ghost" id="nextQ">${state.quizIdx===state.quiz.length-1?"Finish ✓":"Next →"}</button>
     </div>`;
+  if(window.MathFmt){ main.querySelectorAll(".qbody,#ansBox").forEach(el=>MathFmt.prettify(el)); }
   $("#exitQuiz").onclick=()=>setMode("practice");
   $("#revealBtn").onclick=()=>{ state.revealed=!state.revealed; renderQuiz(); };
   $("#prevQ").onclick=()=>{ if(state.quizIdx>0){state.quizIdx--;state.revealed=false;renderQuiz();window.scrollTo(0,0);} };
@@ -506,6 +509,7 @@ function appendMsg(role,text,scroll=true,isHtml=false){
   div.className="msg "+role;
   div.innerHTML = isHtml ? text
     : escapeHtml(text).replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\n/g,"<br>");
+  if(window.MathFmt && (isHtml || role==="bot")) MathFmt.prettify(div);
   log.appendChild(div);
   if(scroll) log.scrollTop=log.scrollHeight;
   return div;

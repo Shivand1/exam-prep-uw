@@ -43,6 +43,10 @@ The AI Tutor tab has **three engines** you can switch between:
 
 Everything else in the site (guides, in-depth notes, all practice) works with no key and fully offline.
 
+## Formatting & diagrams
+
+Math is rendered with proper symbols — real α, β, θ, ω, π, √, ∫, Σ, ℝⁿ, superscripts (x²), subscripts (v_x → vₓ), and bracketed matrices — by `mathfmt.js`, which converts the notation in the content as the page renders. Key topics include clean diagrams (projectile motion, free-body on an incline, circular motion, SHM, collisions, vector projection, the derivative as a tangent slope, the integral as area, limits, and a linked-list diagram) under `img/`.
+
 ## What's in here
 
 ```
