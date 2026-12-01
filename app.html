@@ -307,61 +307,205 @@ function renderQuizDone(){
 }
 
 // =====================================================================
-//  AI TUTOR VIEW  (bring-your-own-key)
+//  AI TUTOR VIEW
+//  Three engines, in order of "just works":
+//   1. built-in  : free, instant, no download/key. Answers from the site's
+//                  own course content (search + explain + make questions).
+//   2. local LLM : free, no key. Downloads a small model that runs in the
+//                  browser via WebLLM (WebGPU). One-time ~1GB download.
+//   3. api       : bring-your-own OpenAI/Anthropic key (best quality).
 // =====================================================================
-const tutorHist = [];  // {role, content}
+const tutorHist = [];        // {role, content} for the api/local LLM chat
+let searchIndex = null;      // lazy-built content index for the built-in engine
+let webllm = null;           // WebLLM engine instance once loaded
+let webllmLoading = false;
+
+function getEngine(){ return localStorage.getItem("examprep_engine") || "builtin"; }
+
+// ---------- build a lightweight search index over all course content ----------
+function stripTags(h){ return (h||"").replace(/<[^>]+>/g," ").replace(/&[a-z]+;/g," ").replace(/\s+/g," ").trim(); }
+function tokens(s){ return stripTags(s).toLowerCase().match(/[a-z0-9_+]+/g) || []; }
+function buildIndex(){
+  if(searchIndex) return searchIndex;
+  const docs=[];
+  for(const cid of COURSES){
+    const d=state.data[cid]; if(!d) continue;
+    d.units.forEach(u=>{
+      docs.push({kind:"unit",course:cid,courseName:d.name,unit:u.id,title:u.title,
+                 text:stripTags(u.guide_html)+" "+stripTags(u.deep_html),
+                 guide:u.guide_html,deep:u.deep_html,summary:u.summary});
+    });
+    d.questions.forEach(q=>{
+      docs.push({kind:"q",course:cid,courseName:d.name,unit:q.unit,
+                 title:(d.units.find(x=>x.id===q.unit)||{}).title||"",
+                 text:stripTags(q.q_html)+" "+stripTags(q.a_html),
+                 q:q.q_html,a:q.a_html,difficulty:q.difficulty});
+    });
+  }
+  // document frequency for idf
+  const df={};
+  docs.forEach(doc=>{ doc.tok=tokens(doc.text); const seen=new Set();
+    doc.tok.forEach(t=>{ if(!seen.has(t)){ df[t]=(df[t]||0)+1; seen.add(t);} }); });
+  const N=docs.length;
+  searchIndex={docs,df,N};
+  return searchIndex;
+}
+function scoreDoc(doc,qtok,idx){
+  const tf={}; doc.tok.forEach(t=>tf[t]=(tf[t]||0)+1);
+  let s=0;
+  qtok.forEach(t=>{ if(tf[t]){ const idf=Math.log(1+idx.N/(1+(idx.df[t]||0))); s+=tf[t]*idf; } });
+  // normalize a little by length so long deep_html doesn't always win
+  return s/Math.sqrt(doc.tok.length+1);
+}
+function search(query,filterCourse){
+  const idx=buildIndex();
+  const qtok=tokens(query);
+  let docs=idx.docs;
+  if(filterCourse) docs=docs.filter(d=>d.course===filterCourse);
+  return docs.map(d=>({d,score:scoreDoc(d,qtok,idx)}))
+             .filter(x=>x.score>0).sort((a,b)=>b.score-a.score);
+}
+
+// ---------- the built-in tutor: answer from course content ----------
+function builtinAnswer(query){
+  const q=query.toLowerCase().trim();
+  // detect a course mention to focus the search
+  let fc=null;
+  if(/ece\s*150|c\+\+|pointer|linked ?list|\bclass(es)?\b|inheritance|polymorph|recursion|\barray|algorithm|binary search|\bsort\b|selection sort|insertion sort|merge sort|\bnew\b|delete|constructor|destructor|operator|exception|std::/.test(q)) fc="ece150";
+  else if(/ece\s*105|physics|\bforce|newton|momentum|collision|torque|oscillat|\bwave|kinetic energy|potential energy|\benergy\b|work done|projectile|friction|gravit|circular|rotation|pendulum|spring|velocity|accelerat|kinematic|\bmass\b|impulse|inertia/.test(q)) fc="ece105";
+  else if(/\b115\b|linear algebra|matrix|matrices|eigen|determinant|subspace|\bspan|basis|\bbases\b|dimension|row reduc|rref|gaussian|complex number|diagonaliz|transformation|dot product|cross product|\bplane\b/.test(q)) fc="math115";
+  else if(/\b117\b|calculus|deriv|differentiat|integral|integrat|\blimit|continuity|polar|\bl'?hopital|chain rule|related rate|taylor|sequence|asymptote|tangent line/.test(q)) fc="math117";
+
+  // "give me a question / quiz me"
+  if(/\b(quiz|practice|question|problem|test me)\b/.test(q)){
+    const idx=buildIndex();
+    let pool=idx.docs.filter(d=>d.kind==="q" && (!fc||d.course===fc));
+    // if they named a topic, rank by relevance; else random
+    const ranked=search(query,fc).filter(x=>x.d.kind==="q");
+    const pick = ranked.length? ranked[Math.floor(Math.random()*Math.min(5,ranked.length))].d
+                              : pool[Math.floor(Math.random()*pool.length)];
+    if(!pick) return {html:"I couldn't find a matching question. Try naming a course or topic."};
+    return {html:`<strong>Practice question — ${pick.courseName} · ${pick.title}</strong>
+      <div style="margin:8px 0">${pick.q}</div>
+      <details><summary style="cursor:pointer;color:var(--accent)">Show solution</summary>
+      <div style="margin-top:8px">${pick.a}</div></details>`};
+  }
+
+  // otherwise: find the most relevant unit + a couple of relevant Q&As
+  const hits=search(query,fc);
+  if(hits.length===0){
+    return {html:`I couldn't find that in the course material. Try keywords like "binary search", "eigenvalues", "projectile", or ask me to "quiz me on calculus". <br><span class="small">For open-ended questions, switch the engine to the free in-browser AI or your own API key (⚙️ below).</span>`};
+  }
+  const topUnit = hits.find(h=>h.d.kind==="unit");
+  const topQs = hits.filter(h=>h.d.kind==="q").slice(0,2);
+  let html="";
+  if(topUnit){
+    // pull the most relevant chunk of the guide (first ~2 blocks)
+    const g=topUnit.d.guide||topUnit.d.deep||"";
+    html+=`<strong>${topUnit.d.courseName} · ${topUnit.d.title}</strong>
+      <div style="margin:8px 0">${trimHtml(g, 1400)}</div>
+      <div class="small">↳ Open <em>${topUnit.d.title}</em> in Study mode for the full guide and in-depth version.</div>`;
+  }
+  if(topQs.length){
+    html+=`<div style="margin-top:12px"><strong>Related practice:</strong></div>`;
+    topQs.forEach(h=>{ html+=`<details style="margin-top:6px"><summary style="cursor:pointer;color:var(--accent)">${trimHtml(h.d.q,120)}</summary><div style="margin-top:6px">${h.d.a}</div></details>`; });
+  }
+  return {html};
+}
+function trimHtml(h,max){
+  // keep whole tags, cut near max chars on a tag boundary
+  if(h.length<=max) return h;
+  let cut=h.slice(0,max);
+  const lastClose=cut.lastIndexOf("</");
+  if(lastClose>max*0.5){ const end=h.indexOf(">",lastClose); if(end>-1) return h.slice(0,end+1)+" …"; }
+  return cut.replace(/<[^>]*$/,"")+" …";
+}
+
 function renderTutor(){
+  const engine=getEngine();
   const key = localStorage.getItem("examprep_key")||"";
   const prov = localStorage.getItem("examprep_provider")||"openai";
   const model= localStorage.getItem("examprep_model")|| (prov==="openai"?"gpt-4o-mini":"claude-3-5-haiku-20241022");
+  const engLabel={builtin:"Built-in (free, instant)",local:"Free in-browser AI (no key)",api:"Your API key (best)"};
   main.innerHTML=`
     <h1 class="page-title">AI Tutor</h1>
-    <div class="byline">Ask anything about your four courses. Answers come from a language model using <em>your own</em> API key, stored only in this browser.</div>
-    <details class="settings-box" ${key?"":"open"}>
-      <summary style="cursor:pointer;font-weight:700">⚙️ API settings ${key?"(key saved ✓)":"(needed to chat)"}</summary>
-      <div style="margin-top:12px">
-        <label>Provider
-          <select id="prov"><option value="openai" ${prov==="openai"?"selected":""}>OpenAI</option>
-          <option value="anthropic" ${prov==="anthropic"?"selected":""}>Anthropic (Claude)</option></select></label>
-        <div style="height:10px"></div>
-        <label>Model <input id="model" value="${model}"></label>
-        <div style="height:10px"></div>
-        <label>API key <input id="key" type="password" placeholder="sk-..." value="${key}"></label>
-        <div style="height:10px"></div>
-        <button class="btn-ghost" id="saveKey">Save</button>
-        <span class="small" id="saveMsg"></span>
-        <p class="small" style="margin-top:10px">Your key is saved with <span class="kbd">localStorage</span> on this device only and is sent directly to the provider you choose — never to us. Get a key from the provider's dashboard.</p>
+    <div class="byline">Ask about any of your four courses — explanations, related practice, or "quiz me on X". The <strong>built-in tutor is free and works instantly</strong>, no key or download.</div>
+
+    <div class="field" style="margin-bottom:14px">
+      <label style="display:block;font-weight:700;margin-bottom:8px;font-size:14px">Tutor engine</label>
+      <div class="seg" id="engineSeg">
+        <button data-eng="builtin" class="${engine==="builtin"?"on":""}">💡 Built-in · free</button>
+        <button data-eng="local" class="${engine==="local"?"on":""}">🧠 In-browser AI · free</button>
+        <button data-eng="api" class="${engine==="api"?"on":""}">🔑 API key</button>
       </div>
-    </details>
+      <div class="small" style="margin-top:8px" id="engineHelp"></div>
+    </div>
+
+    <div id="enginePanel"></div>
+
     <div class="chat-wrap">
       <div class="chat-log" id="chatLog">
-        <div class="msg sys">Hi! I'm your study tutor for ECE 150, ECE 105, MATH 115 and MATH 117. Ask me to explain a concept, check your working, or make a practice question.</div>
+        <div class="msg sys">Hi! I'm your study tutor for ECE 150, ECE 105, MATH 115 and MATH 117. Ask me to explain a concept, show related practice, or say "quiz me on eigenvalues".</div>
       </div>
       <div class="chat-input">
         <textarea id="chatBox" rows="1" placeholder="Ask a question… (Shift+Enter for newline)"></textarea>
         <button class="btn-primary" id="sendBtn">Send</button>
       </div>
     </div>`;
-  // re-render existing history
+
+  // engine switch
+  $("#engineSeg").querySelectorAll("button").forEach(b=>{
+    b.onclick=()=>{ localStorage.setItem("examprep_engine",b.dataset.eng); renderTutor(); };
+  });
+
+  const help=$("#engineHelp"), panel=$("#enginePanel");
+  if(engine==="builtin"){
+    help.innerHTML="Answers are drawn from this site's own course notes and 689 practice questions. Instant, private, works on any browser.";
+    panel.innerHTML="";
+  } else if(engine==="local"){
+    help.innerHTML="A real chat AI that runs entirely in your browser — free, no key, nothing sent to any server. Needs Chrome/Edge with WebGPU and a one-time model download (~1 GB).";
+    panel.innerHTML=`<div class="settings-box">
+      <button class="btn-ghost" id="loadLocal">${webllm?"✓ Model loaded":"⬇ Load free AI model"}</button>
+      <span class="small" id="loadMsg">${webllm?"Ready to chat.":""}</span>
+      <div class="progress-wrap hidden" id="llmProg" style="margin-top:12px"><div class="progress-bar" id="llmBar"></div></div>
+    </div>`;
+    $("#loadLocal").onclick=loadLocalModel;
+  } else {
+    help.innerHTML="Use your own OpenAI or Anthropic key for the highest-quality answers. The key stays in your browser and is sent only to that provider.";
+    panel.innerHTML=`<details class="settings-box" ${key?"":"open"}>
+      <summary style="cursor:pointer;font-weight:700">⚙️ API settings ${key?"(key saved ✓)":"(needed)"}</summary>
+      <div style="margin-top:12px">
+        <label>Provider <select id="prov"><option value="openai" ${prov==="openai"?"selected":""}>OpenAI</option>
+          <option value="anthropic" ${prov==="anthropic"?"selected":""}>Anthropic (Claude)</option></select></label>
+        <div style="height:10px"></div>
+        <label>Model <input id="model" value="${model}"></label>
+        <div style="height:10px"></div>
+        <label>API key <input id="key" type="password" placeholder="sk-..." value="${key}"></label>
+        <div style="height:10px"></div>
+        <button class="btn-ghost" id="saveKey">Save</button><span class="small" id="saveMsg"></span>
+        <p class="small" style="margin-top:10px">Stored with <span class="kbd">localStorage</span> on this device only. Get a key from the provider's dashboard.</p>
+      </div></details>`;
+    $("#saveKey").onclick=()=>{
+      localStorage.setItem("examprep_key",$("#key").value.trim());
+      localStorage.setItem("examprep_provider",$("#prov").value);
+      localStorage.setItem("examprep_model",$("#model").value.trim());
+      $("#saveMsg").textContent=" saved ✓";
+    };
+  }
+
   tutorHist.forEach(m=>appendMsg(m.role==="user"?"user":"bot", m.content, false));
-  $("#saveKey").onclick=()=>{
-    localStorage.setItem("examprep_key",$("#key").value.trim());
-    localStorage.setItem("examprep_provider",$("#prov").value);
-    localStorage.setItem("examprep_model",$("#model").value.trim());
-    $("#saveMsg").textContent=" saved ✓";
-  };
   const box=$("#chatBox");
   box.addEventListener("input",()=>{box.style.height="auto";box.style.height=Math.min(box.scrollHeight,160)+"px";});
   box.addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendChat();} });
   $("#sendBtn").onclick=sendChat;
 }
 
-function appendMsg(role,text,scroll=true){
+function appendMsg(role,text,scroll=true,isHtml=false){
   const log=$("#chatLog"); if(!log) return;
   const div=document.createElement("div");
   div.className="msg "+role;
-  // light markdown-ish: code ticks + newlines
-  div.innerHTML = escapeHtml(text).replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\n/g,"<br>");
+  div.innerHTML = isHtml ? text
+    : escapeHtml(text).replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\n/g,"<br>");
   log.appendChild(div);
   if(scroll) log.scrollTop=log.scrollHeight;
   return div;
@@ -370,14 +514,22 @@ function escapeHtml(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").repla
 
 async function sendChat(){
   const box=$("#chatBox"); const text=box.value.trim(); if(!text) return;
-  const key=localStorage.getItem("examprep_key");
-  if(!key){ appendMsg("sys","Add your API key in ⚙️ API settings above to chat."); return; }
+  const engine=getEngine();
   box.value=""; box.style.height="auto";
   appendMsg("user",text);
+
+  if(engine==="builtin"){
+    const {html}=builtinAnswer(text);
+    appendMsg("bot",html,true,true);
+    return;
+  }
+  // local or api -> conversational history
   tutorHist.push({role:"user",content:text});
   const thinking=appendMsg("bot","…thinking…");
   try{
-    const reply=await callLLM(key);
+    let reply;
+    if(engine==="local") reply=await callLocal(text);
+    else                  reply=await callLLM();
     thinking.remove();
     appendMsg("bot",reply);
     tutorHist.push({role:"assistant",content:reply});
@@ -387,19 +539,51 @@ async function sendChat(){
   }
 }
 
-async function callLLM(key){
+const SYS_PROMPT="You are a patient university tutor for four first-year engineering courses: "
+  +"ECE 150 (C++ programming), ECE 105 (classical mechanics physics), MATH 115 (linear algebra), "
+  +"and MATH 117 (calculus I). Explain clearly and show steps. Use plain readable math notation "
+  +"(x^2, sqrt, integral, theta), not LaTeX. Keep answers focused.";
+
+// ---------- free in-browser LLM via WebLLM ----------
+async function loadLocalModel(){
+  if(webllm||webllmLoading) return;
+  webllmLoading=true;
+  const btn=$("#loadLocal"), msg=$("#loadMsg"), prog=$("#llmProg"), bar=$("#llmBar");
+  btn.disabled=true; btn.style.opacity=.5; prog.classList.remove("hidden");
+  try{
+    const mod=await import("https://esm.run/@mlc-ai/web-llm");
+    if(!("gpu" in navigator)) throw new Error("This browser has no WebGPU. Use Chrome or Edge, or switch to the Built-in engine.");
+    const selected="Llama-3.2-1B-Instruct-q4f16_1-MLC";
+    webllm=await mod.CreateMLCEngine(selected,{
+      initProgressCallback:(p)=>{ msg.textContent=p.text||""; if(p.progress){bar.style.width=Math.round(p.progress*100)+"%"; } }
+    });
+    msg.textContent="✓ Model ready — ask away!"; bar.style.width="100%";
+    if($("#loadLocal")) $("#loadLocal").textContent="✓ Model loaded";
+  }catch(e){
+    msg.textContent="Could not load: "+e.message;
+    if(btn){ btn.disabled=false; btn.style.opacity=1; }
+    webllm=null;
+  }finally{ webllmLoading=false; }
+}
+async function callLocal(){
+  if(!webllm) throw new Error('Click "Load free AI model" first (one-time download).');
+  const messages=[{role:"system",content:SYS_PROMPT},...tutorHist];
+  const r=await webllm.chat.completions.create({messages,temperature:0.6});
+  return r.choices[0].message.content;
+}
+
+// ---------- bring-your-own-key ----------
+async function callLLM(){
+  const key=localStorage.getItem("examprep_key");
+  if(!key) throw new Error("Add your API key in ⚙️ API settings above.");
   const prov=localStorage.getItem("examprep_provider")||"openai";
   const model=localStorage.getItem("examprep_model")||"gpt-4o-mini";
-  const sys="You are a patient university tutor for four first-year engineering courses: "
-    +"ECE 150 (C++ programming), ECE 105 (classical mechanics physics), MATH 115 (linear algebra), "
-    +"and MATH 117 (calculus I). Explain clearly and show steps. Use plain readable math notation "
-    +"(x^2, sqrt, integral, theta), not LaTeX. Keep answers focused.";
   if(prov==="anthropic"){
     const r=await fetch("https://api.anthropic.com/v1/messages",{
       method:"POST",
       headers:{"content-type":"application/json","x-api-key":key,
                "anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
-      body:JSON.stringify({model,max_tokens:1024,system:sys,
+      body:JSON.stringify({model,max_tokens:1024,system:SYS_PROMPT,
         messages:tutorHist.map(m=>({role:m.role==="assistant"?"assistant":"user",content:m.content}))})
     });
     if(!r.ok) throw new Error((await r.json()).error?.message||r.status);
@@ -408,7 +592,7 @@ async function callLLM(key){
     const r=await fetch("https://api.openai.com/v1/chat/completions",{
       method:"POST",
       headers:{"content-type":"application/json","authorization":"Bearer "+key},
-      body:JSON.stringify({model,messages:[{role:"system",content:sys},...tutorHist]})
+      body:JSON.stringify({model,messages:[{role:"system",content:SYS_PROMPT},...tutorHist]})
     });
     if(!r.ok) throw new Error((await r.json()).error?.message||r.status);
     const j=await r.json(); return j.choices[0].message.content;

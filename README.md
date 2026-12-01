@@ -33,9 +33,15 @@ Then open <http://localhost:8000/app.html> in any browser.
 
 > Opening `app.html` by double-clicking (a `file://` URL) will **not** load the question data in most browsers — use the server or the Pages link above.
 
-## The AI Tutor needs a key
+## The AI Tutor (free — no key needed)
 
-The chat tab talks to a language model, which a static website can't host on its own. Click **⚙️ API settings** in the AI Tutor tab and paste your own API key (from OpenAI or Anthropic). The key is stored only in your browser (`localStorage`) and is sent directly to that provider — never anywhere else. **Everything else works with no key and fully offline.**
+The AI Tutor tab has **three engines** you can switch between:
+
+1. **💡 Built-in (free, instant, default)** — answers from the site's own course notes and 689 practice questions. Ask it to explain a topic, show related practice, or say *"quiz me on eigenvalues."* No key, no download, works in any browser. This is what you and your friend get out of the box.
+2. **🧠 In-browser AI (free, no key)** — a real chat model that downloads and runs entirely in your browser (via [WebLLM](https://github.com/mlc-ai/web-llm)). Click **Load free AI model** once (~1 GB download). Needs Chrome/Edge with WebGPU. Nothing is sent to any server.
+3. **🔑 Your API key (best quality)** — optional. Paste an OpenAI or Anthropic key in ⚙️ settings for top-tier answers. The key stays in your browser and goes only to that provider.
+
+Everything else in the site (guides, in-depth notes, all practice) works with no key and fully offline.
 
 ## What's in here
 
