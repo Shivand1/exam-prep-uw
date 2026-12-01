@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Original Practice Questions · ECE 150</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  .q { border:1px solid var(--line); border-radius:var(--radius); background:var(--panel); padding:20px 22px; margin:26px 0; }
+  .q h3 { margin-top:0; }
+  .q .meta { font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-bottom:8px; }
+  .q .marks { color:var(--accent-2); font-weight:700; }
+  .q .tests { color:var(--good); }
+  details.sol { margin-top:14px; border-top:1px dashed var(--line); padding-top:12px; }
+  details.sol > summary {
+    cursor:pointer; font-weight:700; color:var(--accent);
+    list-style:none; user-select:none; padding:6px 0;
+  }
+  details.sol > summary::before { content:"▸ "; color:var(--accent-2); }
+  details.sol[open] > summary::before { content:"▾ "; }
+  details.sol > summary:hover { color:var(--accent-2); }
+  .solbody { margin-top:8px; }
+</style>
+</head>
+<body>
+
+<div class="topbar"><div class="inner">
+  <a class="brand" href="index.html">ECE&nbsp;150 <span>Study Guides</span></a>
+  <a href="ch2-pointers.html">2 · Pointers</a>
+  <a href="ch3-algorithms.html">3 · Algorithms</a>
+  <a href="ch4-classes.html">4 · Classes</a>
+  <a href="ch5-linked-lists.html">5 · Linked Lists</a>
+  <a href="ch6-inheritance.html">6 · Inheritance</a>
+  <a href="practice-questions.html">Practice</a>
+</div></div>
+
+<div class="wrap">
+
+  <header class="hero">
+    <span class="section-tag">Practice</span>
+    <h1>Original Practice Questions</h1>
+    <p class="lead">20 brand-new questions, written to match the <em>style and difficulty</em> of the real ECE&nbsp;150 finals — <strong>not</strong> copied from them and not just parameter-swaps. Every one is a fresh problem that tests the same skills the examiners test.</p>
+  </header>
+
+  <div class="box exam">
+    <span class="box-title">How to use these</span>
+    <p>Each solution is hidden behind a <strong>"Show solution"</strong> toggle — try the question on paper first, <em>then</em> reveal it. The questions are grouped by chapter and get harder within each group. I matched the real exam's habits: write-a-function, draw-the-call-stack, "what does this print," "list the bugs," write-a-class, and linked-list surgery. Marks are rough guides based on the real finals' scaling.</p>
+  </div>
+
+  <h2 id="ch2">Chapter 2 — Pointers &amp; Dynamic Memory</h2>
+
+  <!-- Q1 -->
+  <div class="q">
+    <div class="meta">Question 1 · <span class="marks">[4 marks]</span> · write a function</div>
+    <h3>Reverse a dynamic array in place</h3>
+    <p>Write a function <code>void mirror(double *array, std::size_t capacity)</code> that reverses the entries of the array it is given (the first becomes the last, and so on). You must do it <strong>in place</strong> — do not allocate a second array. If the capacity is 0 or 1, the function does nothing.</p>
+    <p>For example, <code>{1.0, 2.0, 3.0, 4.0, 5.0}</code> becomes <code>{5.0, 4.0, 3.0, 2.0, 1.0}</code>.</p>
+    <details class="sol"><summary>Show solution</summary><div class="solbody">
+      <p>Swap the <code>k</code>-th entry from the front with the <code>k</code>-th from the back, walking inward. Stop at the middle (<code>k &lt; capacity/2</code>).</p>
+      <pre><code><span class="k">void</span> mirror( <span class="t">double</span> *array, std::size_t capacity ) {
+    <span class="k">for</span> ( std::size_t k{<span class="n">0</span>}; k &lt; capacity/<span class="n">2</span>; ++k ) {
+        std::swap( array[k], array[capacity - <span class="n">1</span> - k] );
+    }
+}</code></pre>
+      <p><strong>Why it's correct:</strong> for capacity 5, <code>k</code> runs 0,1 (<code>capacity/2 == 2</code>); it swaps (0,4) and (1,3), leaving the middle entry alone — exactly right. For capacity 0 or 1, <code>capacity/2</code> is 0, so the loop never runs. Using <code>std::size_t</code> avoids any signed/unsigned mix-up, and no second array means no leak to worry about.</p>
+    </div></details>
+  </div>
+
+  <!-- Q2 -->
+  <div class="q">
+    <div class="meta">Question 2 · <span class="marks">[5 marks]</span> · list the bugs</div>
+    <h3>Find every problem in this function</h3>
+    <p>List <strong>all</strong> the problems with the code below. There are several.</p>
+    <pre><code><span class="k">int</span> *build( std::size_t n ) {
+    <span class="k">int</span> *data;
+    data = <span class="k">new</span> <span class="k">int</span>[n];
+    <span class="k">for</span> ( std::size_t k{<span class="n">0</span>}; k &lt;= n; ++k ) {
+        data[k] = k * k;
+    }
+    <span class="k">if</span> ( n &gt; <span class="n">100</span> ) {
+        data = <span class="k">new</span> <span class="k">int</span>[<span class="n">2</span>*n];
+    }
+    <span class="k">return</span> data;
+}</code></pre>
+    <details class="sol"><summary>Show solution</summary><div class="solbody">
+      <ol>
+        <li><strong>Off-by-one / out-of-bounds write.</strong> The loop condition is <code>k &lt;= n</code>, so when <code>k == n</code> it writes <code>data[n]</code> — one past the end of an array with valid indices <code>0 … n-1</code>. Should be <code>k &lt; n</code>.</li>
+        <li><strong>Memory leak on overwrite.</strong> When <code>n &gt; 100</code>, <code>data = new int[2*n];</code> overwrites the pointer to the first array without <code>delete[]</code>-ing it first. The original array is leaked. (You'd need <code>delete[] data;</code> before reallocating — though reallocating here also throws away the values just computed, so the logic is suspect too.)</li>
+        <li><strong>The returned pointer is fine in principle (dynamic memory outlives the function), but the caller now owns it</strong> and must <code>delete[]</code> it — worth stating that the function gives away ownership. Not a bug by itself, but the array <code>data</code> is uninitialized <em>as a pointer</em> only briefly; it's assigned right away, so no wild-pointer issue here.</li>
+      </ol>
+      <p>(Two solid bugs to name: the <code>&lt;=</code> out-of-bounds write, and the overwrite leak. Mention ownership for full marks.)</p>
+    </div></details>
+  </div>
+
+  <!-- Q3 -->
+  <div class="q">
+    <div class="meta">Question 3 · <span class="marks">[4 marks]</span> · write a function</div>
+    <h3>Grow an array by copying</h3>
+    <p>Write a function with the signature below. It takes a dynamically-allocated array <code>old_array</code> of capacity <code>old_cap</code>, allocates a <strong>new</strong> array of capacity <code>new_cap</code> (you may assume <code>new_cap &gt;= old_cap</code>), copies the old entries into it, fills any extra slots with <code>0.0</code>, frees the old array, and returns the new one.</p>
+    <pre><code><span class="t">double</span> *resize( <span class="t">double</span> *old_array, std::size_t old_cap, std::size_t new_cap );</code></pre>
+    <details class="sol"><summary>Show solution</summary><div class="solbody">
+      <pre><code><span class="t">double</span> *resize( <span class="t">double</span> *old_array, std::size_t old_cap, std::size_t new_cap ) {
+    <span class="t">double</span> *new_array{ <span class="k">new</span> <span class="t">double</span>[new_cap]{} };   <span class="c">// {} zero-fills every slot</span>
+    <span class="k">for</span> ( std::size_t k{<span class="n">0</span>}; k &lt; old_cap; ++k ) {
+        new_array[k] = old_array[k];               <span class="c">// copy the real entries</span>
+    }
+    <span class="k">delete</span>[] old_array;                            <span class="c">// free the old one — no leak</span>
+    <span class="k">return</span> new_array;
+}</code></pre>
+      <p><strong>Key points for marks:</strong> the <code>{}</code> on <code>new double[new_cap]{}</code> handles the "fill extra slots with 0.0" requirement for free. You copy only <code>old_cap</code> entries (not <code>new_cap</code> — the extras were already zeroed). You <code>delete[]</code> (brackets!) the old array exactly once, <em>after</em> copying. This is the growable-array pattern as a reusable function.</p>
+    </div></details>
+  </div>
+
+  <!-- Q4 -->
+  <div class="q">
+    <div class="meta">Question 4 · <span class="marks">[3 marks]</span> · what does this print?</div>
+    <h3>Pointer value vs reference-to-pointer</h3>
+    <p>Write the output. Assume the first <code>new</code> returns address <code>0x1000</code> and the second returns <code>0x2000</code>.</p>
+    <pre><code><span class="k">void</span> f( <span class="k">int</span> *p );
+<span class="k">void</span> g( <span class="k">int</span> *&amp;p );
+
+<span class="k">void</span> f( <span class="k">int</span> *p ) { p = <span class="k">new</span> <span class="k">int</span>{<span class="n">7</span>}; }     <span class="c">// first new → 0x1000</span>
+<span class="k">void</span> g( <span class="k">int</span> *&amp;p ) { p = <span class="k">new</span> <span class="k">int</span>{<span class="n">7</span>}; }    <span class="c">// second new → 0x2000</span>
+
+<span class="k">int</span> main() {
+    <span class="k">int</span> *a{ <span class="k">nullptr</span> };
+    <span class="k">int</span> *b{ <span class="k">nullptr</span> };
+    f( a );
+    g( b );
+    std::cout &lt;&lt; a &lt;&lt; <span class="s">" "</span> &lt;&lt; b &lt;&lt; std::endl;
+    <span class="k">return</span> <span class="n">0</span>;
+}</code></pre>
+    <details class="sol"><summary>Show solution</summary><div class="solbody">
+      <p><strong>Output:</strong> <code>0 0x2000</code></p>
+      <p><strong>Why:</strong> In <code>f</code>, the parameter <code>p</code> is a <em>copy</em> of <code>a</code> (pass-by-value). Assigning <code>p = new int{7}</code> changes only the local copy; <code>a</code> back in <code>main</code> stays <code>nullptr</code> (which prints as <code>0</code>). Worse, the memory at <code>0x1000</code> is now leaked. In <code>g</code>, the parameter <code>p</code> is a <em>reference</em> to a pointer (<code>int *&amp;p</code>) — it <em>is</em> <code>b</code>, so the assignment really changes <code>b</code> to <code>0x2000</code>. Moral: to make a function change the pointer the caller holds, you must pass the pointer <em>by reference</em>.</p>
+    </div></details>
+  </div>
+
+  <h2 id="ch3">Chapter 3 — Algorithms</h2>
+
+  <!-- Q5 -->
+  <div class="q">
+    <div class="meta">Question 5 · <span class="marks">[5 marks]</span> · write a function</div>
+    <h3>Count how many entries equal the running maximum</h3>
+    <p>Write <code>std::size_t peaks(double const array[], std::size_t capacity)</code> that returns how many entries are strictly greater than <em>every</em> entry before them. The first entry always counts (there is nothing before it). An empty array returns 0.</p>
+    <p>Example: for <code>{3, 1, 4, 4, 5, 2, 9}</code> the peaks are <code>3</code> (index 0), <code>4</code> (index 2, beats 3 and 1), <code>5</code> (index 4), and <code>9</code> (index 6) → returns <strong>4</strong>. Note the second <code>4</code> does <em>not</em> count (it's not strictly greater than the earlier 4).</p>
+    <details class="sol"><summary>Show solution</summary><div class="solbody">
+      <pre><code>std::size_t peaks( <span class="t">double</span> <span class="k">const</span> array[], std::size_t capacity ) {
+    <span class="k">if</span> ( capacity == <span class="n">0</span> ) { <span class="k">return</span> <span class="n">0</span>; }
+
+    std::size_t count{ <span class="n">1</span> };               <span class="c">// the first entry is always a peak</span>
+    <span class="t">double</span> running_max{ array[<span class="n">0</span>] };
+
+    <span class="k">for</span> ( std::size_t k{<span class="n">1</span>}; k &lt; capacity; ++k ) {
+        <span class="k">if</span> ( array[k] &gt; running_max ) {   <span class="c">// strictly greater than ALL before it</span>
+            ++count;
+            running_max = array[k];      <span class="c">// update the bar to beat</span>
+        }
+    }
+    <span class="k">return</span> count;
+}</code></pre>
+      <p><strong>Idea:</strong> an entry beats everything before it exactly when it beats the <em>maximum</em> so far. Track <code>running_max</code>, start the count at 1 for the first entry, and use <code>&gt;</code> (strict) so ties like the second <code>4</code> don't count. Marking the array <code>const</code> is good style and earns marks.</p>
+    </div></details>
+  </div>
+
+  <!-- Q6 -->
+  <div class="q">
+    <div class="meta">Question 6 · <span class="marks">[6 marks]</span> · modify a known algorithm</div>
+    <h3>Insertion sort that also reports how many shifts it made</h3>
+    <p>Write <code>std::size_t insertion_sort_count(int array[], std::size_t capacity)</code>. It sorts the array in ascending order <em>using insertion sort</em>, and returns the <strong>total number of entry-shifts</strong> it performed (each time an entry is copied one slot to the right counts as one shift). A sorted input returns 0.</p>
+    <details class="sol"><summary>Show solution</summary><div class="solbody">
+      <pre><code>std::size_t insertion_sort_count( <span class="k">int</span> array[], std::size_t capacity ) {
+    std::size_t shifts{ <span class="n">0</span> };
+
+    <span class="k">for</span> ( std::size_t k{<span class="n">1</span>}; k &lt; capacity; ++k ) {
+        <span class="k">int</span> value{ array[k] };
+        std::size_t j{ k };
+        <span class="k">while</span> ( (j &gt; <span class="n">0</span>) &amp;&amp; (array[j - <span class="n">1</span>] &gt; value) ) {
+            array[j] = array[j - <span class="n">1</span>];    <span class="c">// shift one entry right...</span>
+            ++shifts;                      <span class="c">// ...and count it</span>
+            --j;
+        }
+        array[j] = value;
+    }
+    <span class="k">return</span> shifts;
+}</code></pre>
+      <p><strong>Why it works:</strong> standard insertion sort — grow the sorted region one entry at a time, sliding bigger entries right to make room. The only addition is <code>++shifts</code> on every slide. The short-circuit <code>(j &gt; 0) &amp;&amp; …</code> keeps <code>array[j-1]</code> from reading index <code>-1</code> when the value belongs at the front. An already-sorted array never enters the <code>while</code> body, so it returns 0.</p>
+    </div></details>
+  </div>
+
+  <!-- Q7 -->
+  <div class="q">
+    <div class="meta">Question 7 · <span class="marks">[5 marks]</span> · recursion + non-recursion</div>
+    <h3>A recurrence, then a closed form</h3>
+    <p>A sequence is defined by <code>T(0)=2</code>, <code>T(1)=3</code>, and <code>T(n)=3·T(n−1)−2·T(n−2)</code> for <code>n≥2</code>.</p>
+    <p><strong>(a)</strong> Write a recursive <code>unsigned int TR(unsigned int n)</code>.<br>
+       <strong>(b)</strong> Compute <code>T(0)…T(5)</code>, find a closed-form formula, and write a non-recursive <code>unsigned int TC(unsigned int n)</code>.</p>
+    <details class="sol"><summary>Show solution</summary><div class="solbody">
+      <p><strong>(a) Recursive:</strong></p>
+      <pre><code><span class="t">unsigned</span> <span class="k">int</span> TR( <span class="t">unsigned</span> <span class="k">int</span> n ) {
+    <span class="k">if</span> ( n == <span class="n">0</span> ) { <span class="k">return</span> <span class="n">2</span>; }
+    <span class="k">if</span> ( n == <span class="n">1</span> ) { <span class="k">return</span> <span class="n">3</span>; }
+    <span class="k">return</span> <span class="n">3</span>*TR( n - <span class="n">1</span> ) - <span class="n">2</span>*TR( n - <span class="n">2</span> );
+}</code></pre>
+      <p><strong>(b) Find the pattern.</strong> T(0)=2, T(1)=3, T(2)=3·3−2·2=5, T(3)=3·5−2·3=9, T(4)=3·9−2·5=17, T(5)=3·17−2·9=33. The values are <strong>2, 3, 5, 9, 17, 33</strong> → each is <code>2ⁿ + 1</code> (check: 2⁰+1=2, 2¹+1=3, 2²+1=5, 2³+1=9 ✓). Closed form: <strong>T(n) = 2ⁿ + 1</strong>.</p>
+      <pre><code><span class="t">unsigned</span> <span class="k">int</span> TC( <span class="t">unsigned</span> <span class="k">int</span> n ) {
+    <span class="k">return</span> (<span class="n">1</span>u &lt;&lt; n) + <span class="n">1</span>;     <span class="c">// 2ⁿ is 1 shifted left n times, then + 1</span>
+}</code></pre>
+      <p>(<code>1u &lt;&lt; n</code> computes 2ⁿ — exactly the trick the real final hints at. The <code>u</code> makes the literal unsigned to match the return type.)</p>
+    </div></details>
+  </div>
+
+  <!-- Q8 -->
+  <div class="q">
+    <div class="meta">Question 8 · <span class="marks">[3 marks]</span> · draw the call stack</div>
+    <h3>Call stack of a recursive sum</h3>
+    <p>Draw the state of the call stack <strong>the moment the base case is about to return</strong> (at the comment). Show each call's parameter and local variable.</p>
+    <pre><code><span class="k">int</span> sum_to( <span class="k">int</span> n ) {
+    <span class="k">if</span> ( n &lt;= <span class="n">0</span> ) {
+        <span class="c">// Draw the call stack HERE</span>
+        <span class="k">return</span> <span class="n">0</span>;
+    }
+    <span class="k">int</span> smaller{ sum_to( n - <span class="n">1</span> ) };
+    <span class="k">return</span> n + smaller;
+}
+<span class="k">int</span> main() {
+    <span class="k">int</span> answer{ sum_to( <span class="n">3</span> ) };
+    <span class="k">return</span> <span class="n">0</span>;
+}</code></pre>
+    <details class="sol"><summary>Show solution</summary><div class="solbody">
+      <p>Each call to <code>sum_to</code> waits for the one it made. By the time <code>sum_to(0)</code> reaches the comment, calls for n = 3, 2, 1, 0 are all stacked. The deeper (later) calls sit on top. <code>smaller</code> is not yet assigned in the waiting calls (the recursive call hasn't returned):</p>
+      <pre><code>  TOP of stack (most recent call)
+  ┌──────────────────────────────┐
+  │ sum_to(0)   n = 0             │  ← at the comment, about to return 0
+  ├──────────────────────────────┤
+  │ sum_to(1)   n = 1   smaller=? │  ← waiting for sum_to(0)
+  ├──────────────────────────────┤
+  │ sum_to(2)   n = 2   smaller=? │  ← waiting for sum_to(1)
+  ├──────────────────────────────┤
+  │ sum_to(3)   n = 3   smaller=? │  ← waiting for sum_to(2)
+  ├──────────────────────────────┤
+  │ main()      answer = ?        │  ← waiting for sum_to(3)
+  └──────────────────────────────┘
+  BOTTOM</code></pre>
+      <p>As the base case returns 0, the stack unwinds: sum_to(1) gets smaller=0 → returns 1; sum_to(2) → 1+2=3; sum_to(3) → 3+3=6; answer becomes 6.</p>
+    </div></details>
+  </div>
+
+  <!-- Q9 -->
+  <div class="q">
+    <div class="meta">Question 9 · <span class="marks">[6 marks]</span> · write a function</div>
+    <h3>Count the distinct values in a sorted array</h3>
+    <p>Write <code>std::size_t distinct(int const array[], std::size_t capacity)</code> that returns how many <strong>distinct</strong> values an already-<em>sorted</em> array contains. You may assume it's sorted ascending. Do it in a single pass (one loop). Empty array returns 0.</p>
+    <p>Example: <code>{1, 1, 2, 5, 5, 5, 8}</code> → <strong>4</strong> distinct values (1, 2, 5, 8).</p>
+    <details class="sol"><summary>Show solution</summary><div class="solbody">
+      <pre><code>std::size_t distinct( <span class="k">int</span> <span class="k">const</span> array[], std::size_t capacity ) {
+    <span class="k">if</span> ( capacity == <span class="n">0</span> ) { <span class="k">return</span> <span class="n">0</span>; }
+
+    std::size_t count{ <span class="n">1</span> };                    <span class="c">// first value is distinct</span>
+    <span class="k">for</span> ( std::size_t k{<span class="n">1</span>}; k &lt; capacity; ++k ) {
+        <span class="k">if</span> ( array[k] != array[k - <span class="n">1</span>] ) {     <span class="c">// a new value starts here</span>
+            ++count;
+        }
+    }
+    <span class="k">return</span> count;
+}</code></pre>
+      <p><strong>Why a sorted array makes this easy:</strong> equal values sit next to each other, so a value is "new" exactly when it differs from its left neighbour. Start the count at 1 for the first value, then add one each time the value changes. One pass, no extra memory. (If the array weren't sorted, you'd need a far more expensive approach.)</p>
+    </div></details>
+  </div>
+
+  <h2 id="ch4">Chapter 4 — Classes</h2>
+
+  <!-- Q10 -->
+  <div class="q">
+    <div class="meta">Question 10 · <span class="marks">[10 marks]</span> · write a class</div>
+    <h3>A <code>Stack</code> of doubles built on one dynamic array</h3>
+    <p>Implement the class below. It is a stack (last-in, first-out) stored in a single dynamically-allocated array. The constructor takes a capacity (if 0, use 1). <code>push</code> adds on top; if the array is full, throw <code>std::out_of_range</code>. <code>pop</code> removes and returns the top; on an empty stack throw <code>std::out_of_range</code>. <code>size</code> returns how many items are stored. Write the constructor, destructor, and the three member functions. (You may ignore copy/assignment.)</p>
+    <pre><code><span class="k">class</span> <span class="t">Stack</span> {
+    <span class="k">public</span>:
+        <span class="t">Stack</span>( std::size_t capacity );
+        ~<span class="t">Stack</span>();
+        <span class="k">void</span>        push( <span class="t">double</span> value );
+        <span class="t">double</span>      pop();
+        std::size_t size() <span class="k">const</span>;
+    <span class="k">private</span>:
+        <span class="t">double</span>     *array_;
+        std::size_t capacity_;
+        std::size_t size_;
+};</code></pre>
+    <details class="sol"><summary>Show solution</summary><div class="solbody">
+      <pre><code><span class="t">Stack</span>::<span class="t">Stack</span>( std::size_t capacity ):
+    array_{ <span class="k">new</span> <span class="t">double</span>[(capacity == <span class="n">0</span>) ? <span class="n">1</span> : capacity] },
+    capacity_{ (capacity == <span class="n">0</span>) ? <span class="n">1</span> : capacity },
+    size_{ <span class="n">0</span> } {
+    <span class="c">// empty constructor</span>
+}
+
+<span class="t">Stack</span>::~<span class="t">Stack</span>() {
+    <span class="k">delete</span>[] array_;
+    array_ = <span class="k">nullptr</span>;
+}
+
+<span class="k">void</span> <span class="t">Stack</span>::push( <span class="t">double</span> value ) {
+    <span class="k">if</span> ( size_ == capacity_ ) {
+        <span class="k">throw</span> std::out_of_range{ <span class="s">"Stack is full"</span> };
+    }
+    array_[size_] = value;    <span class="c">// top goes at index size_</span>
+    ++size_;
+}
+
+<span class="t">double</span> <span class="t">Stack</span>::pop() {
+    <span class="k">if</span> ( size_ == <span class="n">0</span> ) {
+        <span class="k">throw</span> std::out_of_range{ <span class="s">"Stack is empty"</span> };
+    }
+    --size_;
+    <span class="k">return</span> array_[size_];     <span class="c">// the item that was on top</span>
+}
+
+std::size_t <span class="t">Stack</span>::size() <span class="k">const</span> {
+    <span class="k">return</span> size_;
+}</code></pre>
+      <p><strong>What earns marks:</strong> allocating in the member-init list and handling capacity 0; destructor frees with <code>delete[]</code> and nulls the pointer; <code>push</code>/<code>pop</code> check the full/empty edge cases and <code>throw</code> the right exception; <code>size_</code> correctly tracks "how many are used," always ≤ <code>capacity_</code>. The top of the stack is always at index <code>size_ - 1</code>, so <code>push</code> writes at <code>size_</code> then increments, and <code>pop</code> decrements then reads.</p>
+    </div></details>
+  </div>
+
+  <!-- Q11 -->
+  <div class="q">
+    <div class="meta">Question 11 · <span class="marks">[6 marks]</span> · operator overloading</div>
+    <h3>A <code>Money</code> class with <code>+</code>, <code>&lt;</code>, and stream output</h3>
+    <p>A class stores money as a whole number of <strong>cents</strong> (an <code>int</code>). Implement, as appropriate functions or member functions: <code>operator+</code> (add two amounts), <code>operator&lt;</code> (compare two amounts), and <code>operator&lt;&lt;</code> so that <code>std::cout &lt;&lt; m</code> prints, e.g., <code>$4.07</code> for 407 cents. Assume amounts are non-negative. A constructor <code>Money(int cents)</code> and a getter <code>int cents() const</code> already exist.</p>
+    <details class="sol"><summary>Show solution</summary><div class="solbody">
+      <pre><code><span class="c">// Addition — combine the cents</span>
+<span class="t">Money</span> <span class="k">operator</span>+( <span class="t">Money</span> <span class="k">const</span> &amp;a, <span class="t">Money</span> <span class="k">const</span> &amp;b ) {
+    <span class="k">return</span> <span class="t">Money</span>{ a.cents() + b.cents() };
+}
+
+<span class="c">// Less-than — just compare the cent counts</span>
+<span class="k">bool</span> <span class="k">operator</span>&lt;( <span class="t">Money</span> <span class="k">const</span> &amp;a, <span class="t">Money</span> <span class="k">const</span> &amp;b ) {
+    <span class="k">return</span> a.cents() &lt; b.cents();
+}
+
+<span class="c">// Printing — dollars, a dot, and a two-digit cents field</span>
+std::ostream &amp;<span class="k">operator</span>&lt;&lt;( std::ostream &amp;out, <span class="t">Money</span> <span class="k">const</span> &amp;m ) {
+    <span class="k">int</span> dollars{ m.cents() / <span class="n">100</span> };
+    <span class="k">int</span> rem{ m.cents() % <span class="n">100</span> };
+    out &lt;&lt; <span class="s">"$"</span> &lt;&lt; dollars &lt;&lt; <span class="s">"."</span>;
+    <span class="k">if</span> ( rem &lt; <span class="n">10</span> ) { out &lt;&lt; <span class="s">"0"</span>; }   <span class="c">// pad so 7 cents prints as .07</span>
+    out &lt;&lt; rem;
+    <span class="k">return</span> out;
+}</code></pre>
+      <p><strong>The subtle part is formatting:</strong> 407 cents → 4 dollars, 7 cents, but you must print <code>.07</code>, not <code>.7</code>. The <code>if (rem &lt; 10) out &lt;&lt; "0";</code> pads the leading zero. <code>operator&lt;&lt;</code> takes and returns the stream by reference so you can chain it. Note how <code>+</code> and <code>&lt;</code> each reduce to one line by reusing the cent count — exactly the "reuse" lesson from the slides.</p>
+    </div></details>
+  </div>
+
+  <!-- Q12 -->
+  <div class="q">
+    <div class="meta">Question 12 · <span class="marks">[8 marks]</span> · write a class with copy</div>
+    <h3>A <code>Row</code> class and its copy constructor</h3>
+    <p>A <code>Row</code> holds a dynamically-allocated array of <code>int</code>. Implement the constructor (allocates <code>n</code> ints, all set to <code>0</code>), the destructor, the <strong>copy constructor</strong>, and a member <code>int &amp;at(std::size_t k)</code> that returns a reference to entry <code>k</code>, throwing <code>std::out_of_range</code> if <code>k</code> is too big.</p>
+    <pre><code><span class="k">class</span> <span class="t">Row</span> {
+    <span class="k">public</span>:
+        <span class="t">Row</span>( std::size_t n );
+        <span class="t">Row</span>( <span class="t">Row</span> <span class="k">const</span> &amp;original );
+        ~<span class="t">Row</span>();
+        <span class="k">int</span> &amp;at( std::size_t k );
+    <span class="k">private</span>:
+        std::size_t n_;
+        <span class="k">int</span>        *data_;
+};</code></pre>
+    <details class="sol"><summary>Show solution</summary><div class="solbody">
+      <pre><code><span class="t">Row</span>::<span class="t">Row</span>( std::size_t n ):
+    n_{ n },
+    data_{ <span class="k">new</span> <span class="k">int</span>[n]{} } {       <span class="c">// {} sets every entry to 0</span>
+}
+
+<span class="t">Row</span>::<span class="t">Row</span>( <span class="t">Row</span> <span class="k">const</span> &amp;original ):
+    n_{ original.n_ },
+    data_{ <span class="k">new</span> <span class="k">int</span>[original.n_] } {   <span class="c">// its OWN new array — deep copy</span>
+    <span class="k">for</span> ( std::size_t k{<span class="n">0</span>}; k &lt; n_; ++k ) {
+        data_[k] = original.data_[k];   <span class="c">// copy each value</span>
+    }
+}
+
+<span class="t">Row</span>::~<span class="t">Row</span>() {
+    <span class="k">delete</span>[] data_;
+    data_ = <span class="k">nullptr</span>;
+}
+
+<span class="k">int</span> &amp;<span class="t">Row</span>::at( std::size_t k ) {
+    <span class="k">if</span> ( k &gt;= n_ ) {
+        <span class="k">throw</span> std::out_of_range{ <span class="s">"index too large"</span> };
+    }
+    <span class="k">return</span> data_[k];                   <span class="c">// reference → caller can assign to it</span>
+}</code></pre>
+      <p><strong>The crucial bit is the copy constructor doing a DEEP copy:</strong> it allocates a brand-new array and copies the values. If you forgot this and used the default, two <code>Row</code>s would share one array → double-free crash when both destructors run. <code>at</code> returns <code>int&amp;</code> (a reference), so <code>row.at(2) = 99;</code> works. The range check throws before any out-of-bounds access.</p>
+    </div></details>
+  </div>
+
+  <!-- Q13 -->
+  <div class="q">
+    <div class="meta">Question 13 · <span class="marks">[4 marks]</span> · explain &amp; fix</div>
+    <h3>Why does this crash, and how do you fix it?</h3>
+    <p>This program compiles but crashes with "double free." Explain <em>exactly</em> why, and state the minimal fix.</p>
+    <pre><code><span class="k">class</span> <span class="t">Buffer</span> {
+    <span class="k">public</span>:
+        <span class="t">Buffer</span>( std::size_t n ): size_{n}, data_{ <span class="k">new</span> <span class="k">char</span>[n] } {}
+        ~<span class="t">Buffer</span>() { <span class="k">delete</span>[] data_; }
+    <span class="k">private</span>:
+        std::size_t size_;
+        <span class="k">char</span>       *data_;
+};
+
+<span class="k">int</span> main() {
+    <span class="t">Buffer</span> a{ <span class="n">100</span> };
+    <span class="t">Buffer</span> b{ a };     <span class="c">// (!)</span>
+    <span class="k">return</span> <span class="n">0</span>;
+}</code></pre>
+    <details class="sol"><summary>Show solution</summary><div class="solbody">
+      <p><strong>Why it crashes:</strong> <code>Buffer b{ a };</code> uses the <em>compiler-generated default copy constructor</em>, which copies members one-for-one. It copies the <em>pointer</em> <code>data_</code> — so <code>a.data_</code> and <code>b.data_</code> now hold the <strong>same address</strong>. At the end of <code>main</code>, both destructors run: the first <code>delete[]</code>s the array, the second <code>delete[]</code>s the <em>same, already-freed</em> array → double free → crash.</p>
+      <p><strong>Minimal fix (two valid options):</strong></p>
+      <ul>
+        <li><strong>Forbid copying</strong> if you don't need it:<br><code>Buffer( Buffer const &amp;original ) = delete;</code> — now <code>Buffer b{ a };</code> won't even compile.</li>
+        <li><strong>Write a real deep-copy constructor</strong> that allocates its own array and copies the bytes, so each <code>Buffer</code> owns a separate array.</li>
+      </ul>
+      <p>(The real lesson: any class with a <code>new</code>'d pointer member needs you to either delete or properly define the copy constructor and assignment operator.)</p>
+    </div></details>
+  </div>
+
+  <h2 id="ch5">Chapter 5 — Linked Lists</h2>
+
+  <!-- Q14 -->
+  <div class="q">
+    <div class="meta">Question 14 · <span class="marks">[5 marks]</span> · linked-list member function</div>
+    <h3>Count nodes greater than a value</h3>
+    <p>For the linked list below (nodes store a <code>double</code>), write the member function <code>std::size_t count_greater(double threshold) const</code> that returns how many nodes store a value strictly greater than <code>threshold</code>. You may use the node member functions <code>value()</code> and <code>p_next_node()</code>.</p>
+    <pre><code><span class="k">class</span> <span class="t">Linked_list</span> {
+    <span class="k">public</span>:
+        std::size_t count_greater( <span class="t">double</span> threshold ) <span class="k">const</span>;
+    <span class="k">private</span>:
+        <span class="t">Node</span> *p_list_head_;
+};</code></pre>
+    <details class="sol"><summary>Show solution</summary><div class="solbody">
+      <pre><code>std::size_t <span class="t">Linked_list</span>::count_greater( <span class="t">double</span> threshold ) <span class="k">const</span> {
+    std::size_t count{ <span class="n">0</span> };
+    <span class="k">for</span> ( <span class="t">Node</span> *p_node{ p_list_head_ };
+         p_node != <span class="k">nullptr</span>;
+         p_node = p_node-&gt;p_next_node() ) {
+        <span class="k">if</span> ( p_node-&gt;value() &gt; threshold ) {
+            ++count;
+        }
+    }
+    <span class="k">return</span> count;
+}</code></pre>
+      <p><strong>This is the universal "walk the list" loop</strong> with a condition inside. Start at the head, continue while the pointer isn't <code>nullptr</code>, advance with <code>p_node = p_node-&gt;p_next_node()</code>. Mark it <code>const</code> — it only reads. No <code>new</code> or <code>delete</code>, so no memory concerns.</p>
+    </div></details>
+  </div>
+
+  <!-- Q15 -->
+  <div class="q">
+    <div class="meta">Question 15 · <span class="marks">[6 marks]</span> · linked-list surgery</div>
+    <h3>Remove the last node without a tail pointer</h3>
+    <p>Write <code>void pop_back()</code> for the linked list below (head pointer only, no tail pointer, no size). It removes the <em>last</em> node and frees it — no memory leaks. If the list is empty, do nothing. If the list has exactly one node, it becomes empty.</p>
+    <pre><code><span class="k">class</span> <span class="t">Linked_list</span> {
+    <span class="k">public</span>:
+        <span class="k">void</span> pop_back();
+    <span class="k">private</span>:
+        <span class="t">Node</span> *p_list_head_;   <span class="c">// value() / p_next_node() / p_next_node(Node*) available</span>
+};</code></pre>
+    <details class="sol"><summary>Show solution</summary><div class="solbody">
+      <pre><code><span class="k">void</span> <span class="t">Linked_list</span>::pop_back() {
+    <span class="k">if</span> ( p_list_head_ == <span class="k">nullptr</span> ) {
+        <span class="k">return</span>;                              <span class="c">// empty — nothing to do</span>
+    }
+    <span class="k">if</span> ( p_list_head_-&gt;p_next_node() == <span class="k">nullptr</span> ) {
+        <span class="k">delete</span> p_list_head_;                  <span class="c">// exactly one node</span>
+        p_list_head_ = <span class="k">nullptr</span>;
+        <span class="k">return</span>;
+    }
+    <span class="c">// Two or more nodes: stop at the SECOND-to-last node</span>
+    <span class="t">Node</span> *p_node{ p_list_head_ };
+    <span class="k">while</span> ( p_node-&gt;p_next_node()-&gt;p_next_node() != <span class="k">nullptr</span> ) {
+        p_node = p_node-&gt;p_next_node();
+    }
+    <span class="c">// now p_node is second-to-last; p_node-&gt;next is the last node</span>
+    <span class="k">delete</span> p_node-&gt;p_next_node();           <span class="c">// free the last node</span>
+    p_node-&gt;p_next_node( <span class="k">nullptr</span> );         <span class="c">// new last node points to nullptr</span>
+}</code></pre>
+      <p><strong>Why the three cases:</strong> to delete the last node you must re-aim the <em>second-to-last</em> node's <code>next</code> to <code>nullptr</code> — but a one-node list has no second-to-last, and an empty list has nothing. The loop stops when <code>p_node-&gt;next-&gt;next</code> is <code>nullptr</code>, i.e. <code>p_node-&gt;next</code> is the last node. Then free the last node and null the link. This is exactly why <code>pop_back</code> is "slow" without a tail pointer — you walk the whole list. (And even a tail pointer wouldn't help here, because you still need the node <em>before</em> the tail.)</p>
+    </div></details>
+  </div>
+
+  <!-- Q16 -->
+  <div class="q">
+    <div class="meta">Question 16 · <span class="marks">[7 marks]</span> · linked-list member function</div>
+    <h3>Remove every node equal to a value</h3>
+    <p>Write <code>std::size_t remove_all(int target)</code> that deletes <strong>every</strong> node storing <code>target</code> (nodes store <code>int</code> here), frees them, and returns how many were removed. The list may have matches at the front, middle, or end, or several in a row. No leaks.</p>
+    <pre><code><span class="k">class</span> <span class="t">Linked_list</span> {
+    <span class="k">public</span>:
+        std::size_t remove_all( <span class="k">int</span> target );
+    <span class="k">private</span>:
+        <span class="t">Node</span> *p_list_head_;
+};</code></pre>
+    <details class="sol"><summary>Show solution</summary><div class="solbody">
+      <pre><code>std::size_t <span class="t">Linked_list</span>::remove_all( <span class="k">int</span> target ) {
+    std::size_t removed{ <span class="n">0</span> };
+
+    <span class="c">// 1. Remove any matching nodes at the FRONT first.</span>
+    <span class="k">while</span> ( (p_list_head_ != <span class="k">nullptr</span>) &amp;&amp;
+            (p_list_head_-&gt;value() == target) ) {
+        <span class="t">Node</span> *p_old{ p_list_head_ };
+        p_list_head_ = p_list_head_-&gt;p_next_node();
+        <span class="k">delete</span> p_old;
+        ++removed;
+    }
+
+    <span class="c">// 2. Now walk the rest, checking the node AFTER p_node.</span>
+    <span class="t">Node</span> *p_node{ p_list_head_ };
+    <span class="k">while</span> ( (p_node != <span class="k">nullptr</span>) &amp;&amp; (p_node-&gt;p_next_node() != <span class="k">nullptr</span>) ) {
+        <span class="k">if</span> ( p_node-&gt;p_next_node()-&gt;value() == target ) {
+            <span class="t">Node</span> *p_old{ p_node-&gt;p_next_node() };
+            p_node-&gt;p_next_node( p_old-&gt;p_next_node() );  <span class="c">// skip it</span>
+            <span class="k">delete</span> p_old;
+            ++removed;
+            <span class="c">// do NOT advance — the new next might also match</span>
+        } <span class="k">else</span> {
+            p_node = p_node-&gt;p_next_node();
+        }
+    }
+    <span class="k">return</span> removed;
+}</code></pre>
+      <p><strong>Two phases are needed</strong> because removing the <em>head</em> is different from removing a later node (the head has no "node before it"). Phase 1 strips any leading matches (a <code>while</code>, not an <code>if</code>, in case several match in a row). Phase 2 looks one step <em>ahead</em>: if <code>p_node-&gt;next</code> matches, splice it out and free it, and <strong>don't advance</strong> — because the <em>new</em> next node might also match. Saving <code>p_old</code> before relinking means we never read freed memory. Every unlinked node is <code>delete</code>d exactly once → no leak, no double free.</p>
+    </div></details>
+  </div>
+
+  <!-- Q17 -->
+  <div class="q">
+    <div class="meta">Question 17 · <span class="marks">[6 marks]</span> · linked-list member function</div>
+    <h3>Insert into a sorted list, keeping it sorted</h3>
+    <p>The list is kept in <strong>ascending</strong> order. Write <code>void insert_sorted(int value)</code> that inserts a new node holding <code>value</code> in the correct position so the list stays sorted. Handle inserting at the front, middle, and end.</p>
+    <pre><code><span class="k">class</span> <span class="t">Node</span> {
+    <span class="k">public</span>: <span class="k">int</span> value_; <span class="t">Node</span> *p_next_;
+    <span class="t">Node</span>( <span class="k">int</span> v, <span class="t">Node</span> *n ): value_{v}, p_next_{n} {}
+};
+<span class="k">class</span> <span class="t">Linked_list</span> {
+    <span class="k">public</span>: <span class="k">void</span> insert_sorted( <span class="k">int</span> value );
+    <span class="k">private</span>: <span class="t">Node</span> *p_head_;     <span class="c">// friend access to Node members assumed</span>
+};</code></pre>
+    <details class="sol"><summary>Show solution</summary><div class="solbody">
+      <pre><code><span class="k">void</span> <span class="t">Linked_list</span>::insert_sorted( <span class="k">int</span> value ) {
+    <span class="c">// Case 1: empty list, or value belongs at the very front</span>
+    <span class="k">if</span> ( (p_head_ == <span class="k">nullptr</span>) || (value &lt;= p_head_-&gt;value_) ) {
+        p_head_ = <span class="k">new</span> <span class="t">Node</span>{ value, p_head_ };
+        <span class="k">return</span>;
+    }
+    <span class="c">// Case 2: find the node AFTER which value belongs</span>
+    <span class="t">Node</span> *p_node{ p_head_ };
+    <span class="k">while</span> ( (p_node-&gt;p_next_ != <span class="k">nullptr</span>) &amp;&amp;
+            (p_node-&gt;p_next_-&gt;value_ &lt; value) ) {
+        p_node = p_node-&gt;p_next_;
+    }
+    <span class="c">// insert between p_node and p_node-&gt;p_next_</span>
+    p_node-&gt;p_next_ = <span class="k">new</span> <span class="t">Node</span>{ value, p_node-&gt;p_next_ };
+}</code></pre>
+      <p><strong>The two cases:</strong> if the list is empty or the new value is ≤ the head, the new node becomes the head (its <code>next</code> is the old head — same trick as <code>push_front</code>). Otherwise, walk until the <em>next</em> node's value is ≥ the new value (or you hit the end), then splice the new node in between. Passing <code>p_node-&gt;p_next_</code> as the new node's <code>next</code> links it correctly in one line and handles end-of-list (where <code>p_next_</code> is <code>nullptr</code>) automatically. Using <code>&lt;=</code> at the front vs <code>&lt;</code> in the loop keeps the logic consistent for duplicates.</p>
+    </div></details>
+  </div>
+
+  <h2 id="ch6">Chapter 6 — Inheritance &amp; Polymorphism</h2>
+
+  <!-- Q18 -->
+  <div class="q">
+    <div class="meta">Question 18 · <span class="marks">[4 marks]</span> · what does this print?</div>
+    <h3>virtual vs non-virtual through a base pointer</h3>
+    <p>Write the output of each version. In <strong>Version A</strong>, <code>speak()</code> is <em>not</em> virtual. In <strong>Version B</strong>, it <em>is</em> virtual (and the derived classes use <code>override</code>). Everything else is identical.</p>
+    <pre><code><span class="k">class</span> <span class="t">Animal</span> { <span class="k">public</span>: <span class="c">/*virtual?*/</span> <span class="k">void</span> speak() <span class="k">const</span> { std::cout &lt;&lt; <span class="s">"..."</span>; } };
+<span class="k">class</span> <span class="t">Dog</span> : <span class="k">public</span> <span class="t">Animal</span> { <span class="k">public</span>: <span class="k">void</span> speak() <span class="k">const</span> { std::cout &lt;&lt; <span class="s">"Woof"</span>; } };
+<span class="k">class</span> <span class="t">Cat</span> : <span class="k">public</span> <span class="t">Animal</span> { <span class="k">public</span>: <span class="k">void</span> speak() <span class="k">const</span> { std::cout &lt;&lt; <span class="s">"Meow"</span>; } };
+
+<span class="k">int</span> main() {
+    <span class="t">Dog</span> d{}; <span class="t">Cat</span> c{};
+    <span class="t">Animal</span> *pets[<span class="n">2</span>]{ &amp;d, &amp;c };
+    <span class="k">for</span> ( <span class="k">int</span> k{<span class="n">0</span>}; k &lt; <span class="n">2</span>; ++k ) { pets[k]-&gt;speak(); }
+    std::cout &lt;&lt; std::endl;
+}</code></pre>
+    <details class="sol"><summary>Show solution</summary><div class="solbody">
+      <p><strong>Version A (not virtual):</strong> output is <code>......</code> (that's "..." twice).</p>
+      <p>The pointers are type <code>Animal*</code>. Without <code>virtual</code>, the call looks only at the <em>pointer's</em> type, so <code>Animal::speak()</code> runs both times → "..." then "..." → <code>......</code>.</p>
+      <p><strong>Version B (virtual):</strong> output is <code>WoofMeow</code>.</p>
+      <p>With <code>virtual</code>, the call looks at the <em>real object</em> each pointer points at — a <code>Dog</code> and a <code>Cat</code> — so <code>Dog::speak()</code> then <code>Cat::speak()</code> run → "Woof" then "Meow".</p>
+      <p><strong>The one-line rule:</strong> no <code>virtual</code> → base version (pointer's type); <code>virtual</code> → real object's version. This is the definition of polymorphism.</p>
+    </div></details>
+  </div>
+
+  <!-- Q19 -->
+  <div class="q">
+    <div class="meta">Question 19 · <span class="marks">[5 marks]</span> · trace overrides</div>
+    <h3>Which function runs?</h3>
+    <p>All functions are <code>virtual</code>. For each call, state exactly what prints. <code>D</code> derives from <code>C</code>, <code>C</code> from <code>B</code>, <code>B</code> from <code>A</code>.</p>
+    <pre><code><span class="k">class</span> <span class="t">A</span> { <span class="k">public</span>: <span class="k">virtual</span> <span class="k">void</span> f() <span class="k">const</span> { std::cout &lt;&lt; <span class="s">"A::f\n"</span>; }
+                 <span class="k">virtual</span> <span class="k">void</span> g() <span class="k">const</span> { std::cout &lt;&lt; <span class="s">"A::g\n"</span>; } };
+<span class="k">class</span> <span class="t">B</span> : <span class="k">public</span> <span class="t">A</span> { <span class="k">public</span>: <span class="k">void</span> g() <span class="k">const</span> <span class="k">override</span> { std::cout &lt;&lt; <span class="s">"B::g\n"</span>; } };
+<span class="k">class</span> <span class="t">C</span> : <span class="k">public</span> <span class="t">B</span> { <span class="k">public</span>: <span class="k">void</span> f() <span class="k">const</span> <span class="k">override</span> { std::cout &lt;&lt; <span class="s">"C::f\n"</span>; } };
+<span class="k">class</span> <span class="t">D</span> : <span class="k">public</span> <span class="t">C</span> { };
+
+<span class="k">int</span> main() {
+    <span class="t">D</span> d{};
+    <span class="t">A</span> &amp;ref{ d };
+    ref.f();      <span class="c">// (1)</span>
+    ref.g();      <span class="c">// (2)</span>
+    <span class="t">D</span> *p{ &amp;d };
+    p-&gt;f();       <span class="c">// (3)</span>
+    p-&gt;g();       <span class="c">// (4)</span>
+}</code></pre>
+    <details class="sol"><summary>Show solution</summary><div class="solbody">
+      <p>The real object is always a <code>D</code>. For each virtual call, walk <em>up</em> from <code>D</code> to the nearest class that defines the function:</p>
+      <table>
+        <tr><th>Call</th><th>Nearest definition walking up from D</th><th>Prints</th></tr>
+        <tr><td>(1) <code>ref.f()</code></td><td>D→C: C overrides <code>f</code></td><td><code>C::f</code></td></tr>
+        <tr><td>(2) <code>ref.g()</code></td><td>D→C→B: B overrides <code>g</code></td><td><code>B::g</code></td></tr>
+        <tr><td>(3) <code>p-&gt;f()</code></td><td>same real object (D) → C::f</td><td><code>C::f</code></td></tr>
+        <tr><td>(4) <code>p-&gt;g()</code></td><td>same real object (D) → B::g</td><td><code>B::g</code></td></tr>
+      </table>
+      <p><strong>Full output:</strong></p>
+      <pre><code>C::f
+B::g
+C::f
+B::g</code></pre>
+      <p>The declared type of the reference/pointer (<code>A&amp;</code> or <code>D*</code>) <em>doesn't matter</em> for virtual calls — only the real object's type (D) does. <code>D</code> defines neither, so it inherits C's <code>f</code> and B's <code>g</code>.</p>
+    </div></details>
+  </div>
+
+  <!-- Q20 -->
+  <div class="q">
+    <div class="meta">Question 20 · <span class="marks">[6 marks]</span> · write a derived class</div>
+    <h3>A <code>Counter</code>, and a <code>BoundedCounter</code> derived from it</h3>
+    <p>A base <code>Counter</code> (given) holds an <code>int count_</code>, starts at 0, and has <code>virtual void increment()</code> (adds 1) and <code>int value() const</code>. Write a derived class <code>BoundedCounter</code> that takes a <code>limit</code> in its constructor and <strong>overrides</strong> <code>increment()</code> so the count never goes above <code>limit</code> (once at the limit, <code>increment</code> does nothing). Reuse the base class's work.</p>
+    <pre><code><span class="k">class</span> <span class="t">Counter</span> {
+    <span class="k">public</span>:
+        <span class="t">Counter</span>(): count_{ <span class="n">0</span> } {}
+        <span class="k">virtual</span> <span class="k">void</span> increment() { ++count_; }
+        <span class="k">int</span> value() <span class="k">const</span> { <span class="k">return</span> count_; }
+    <span class="k">protected</span>:
+        <span class="k">int</span> count_;
+};</code></pre>
+    <details class="sol"><summary>Show solution</summary><div class="solbody">
+      <pre><code><span class="k">class</span> <span class="t">BoundedCounter</span> : <span class="k">public</span> <span class="t">Counter</span> {
+    <span class="k">public</span>:
+        <span class="t">BoundedCounter</span>( <span class="k">int</span> limit );
+        <span class="k">void</span> increment() <span class="k">override</span>;
+    <span class="k">private</span>:
+        <span class="k">int</span> limit_;
+};
+
+<span class="t">BoundedCounter</span>::<span class="t">BoundedCounter</span>( <span class="k">int</span> limit ):
+    <span class="t">Counter</span>{},          <span class="c">// build the base part first (count_ = 0)</span>
+    limit_{ limit } {
+}
+
+<span class="k">void</span> <span class="t">BoundedCounter</span>::increment() {
+    <span class="k">if</span> ( count_ &lt; limit_ ) {     <span class="c">// count_ is protected → visible here</span>
+        <span class="t">Counter</span>::increment();   <span class="c">// reuse the base version to do the ++</span>
+    }
+    <span class="c">// at the limit: do nothing</span>
+}</code></pre>
+      <p><strong>What earns the marks:</strong></p>
+      <ul>
+        <li><code>: public Counter</code> — derive from the base.</li>
+        <li>The constructor calls <code>Counter{}</code> first in its initializer list, then sets its own <code>limit_</code>.</li>
+        <li><code>increment()</code> is marked <code>override</code> (the base made it <code>virtual</code>, so polymorphism works through a <code>Counter*</code>).</li>
+        <li>It <em>reuses</em> the base with <code>Counter::increment()</code> rather than re-writing <code>++count_</code> — the "extend, don't replace" pattern.</li>
+        <li>It can see <code>count_</code> because the base declared it <code>protected</code> (not <code>private</code>). Had it been <code>private</code>, you'd need a protected getter instead.</li>
+      </ul>
+    </div></details>
+  </div>
+
+  <h2 id="done">That's the set</h2>
+  <p>Twenty original problems spanning all five chapters, built to drill the exact skills the real finals test: writing memory-correct C++, tracing code by hand, spotting bugs, and building classes. None is a copy of a real exam question — but every one lives in the same neighbourhood of style and difficulty.</p>
+  <div class="box exam">
+    <span class="box-title">If you can do these cold, you're ready</span>
+    <p>The real finals lean hardest on: a class built on one dynamic array (Q10, Q12), linked-list surgery without leaks (Q15, Q16, Q17), "what does this print" with <code>virtual</code> (Q18, Q19), and recursion + call-stack drawing (Q7, Q8). Those four clusters are where the marks are.</p>
+  </div>
+
+  <div class="pager">
+    <a href="ch6-inheritance.html"><span class="dir">← Previous</span> Chapter 6 · Inheritance</a>
+    <a class="nxt" href="index.html"><span class="dir">Back to →</span> Home / overview</a>
+  </div>
+
+  <div class="footer">ECE&nbsp;150 Study Guide · Original practice questions written for this study pack. Not reproduced from any exam.</div>
+
+</div>
+</body>
+</html>

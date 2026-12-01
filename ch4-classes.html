@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ch 4 · Classes · ECE 150</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<div class="topbar"><div class="inner">
+  <a class="brand" href="index.html">ECE&nbsp;150 <span>Study Guides</span></a>
+  <a href="ch2-pointers.html">2 · Pointers</a>
+  <a href="ch3-algorithms.html">3 · Algorithms</a>
+  <a href="ch4-classes.html">4 · Classes</a>
+  <a href="ch5-linked-lists.html">5 · Linked Lists</a>
+  <a href="ch6-inheritance.html">6 · Inheritance</a>
+  <a href="practice-questions.html">Practice</a>
+</div></div>
+
+<div class="wrap">
+
+  <header class="hero">
+    <span class="section-tag">Chapter 4</span>
+    <h1>Classes</h1>
+    <p class="lead">Bundle related data into one type, then <em>protect</em> it so nobody can put it into a broken state. The heart of object-oriented C++ — and the most-tested chapter on the final.</p>
+  </header>
+
+  <div class="toc">
+    <div class="toc-title">On this page</div>
+    <ul>
+      <li><a href="#why">1. Why classes exist</a></li>
+      <li><a href="#members">2. Member variables &amp; the dot</a></li>
+      <li><a href="#passing">3. Passing objects (by reference!)</a></li>
+      <li><a href="#namespaces">4. Namespaces, cout, endl</a></li>
+      <li><a href="#free">5. Free functions on objects</a></li>
+      <li><a href="#overload">6. Operator overloading</a></li>
+      <li><a href="#encap">7. Encapsulation &amp; why it matters</a></li>
+      <li><a href="#memberfn">8. Member functions</a></li>
+      <li><a href="#exceptions">9. Exceptions</a></li>
+      <li><a href="#ctor">10. Constructors</a></li>
+      <li><a href="#static">11. static &amp; const members</a></li>
+      <li><a href="#dtor">12. Destructor, copy &amp; assignment</a></li>
+      <li><a href="#dynobj">13. Dynamic objects &amp; -&gt;</a></li>
+      <li><a href="#cheatsheet">14. Cheat sheet</a></li>
+    </ul>
+  </div>
+
+  <!-- 1 -->
+  <h2 id="why">1. Why classes exist</h2>
+  <p>Imagine describing a coloured triangle: 3 corners × 3 coordinates = 9 numbers, plus 3 colour values. That's 12 variables for <em>one</em> triangle. A function to draw it would need 12 parameters. Add transparency later? Update every function and every call. Now picture a whole surface of triangles — hundreds of loose variables.</p>
+  <div class="box idea">
+    <span class="box-title">A class is an "aggregate" — a bundle</span>
+    <p>A <strong>class</strong> groups several related pieces of data (its <strong>member variables</strong>) into a single type, like <code>int</code> or <code>double</code>. Unlike an array, the members can be <em>different</em> types. You pass the whole bundle around as one thing, and — crucially — you can <strong>protect</strong> it so it can never be set to an invalid state.</p>
+  </div>
+
+  <!-- 2 -->
+  <h2 id="members">2. Member variables and the dot operator</h2>
+  <p>Declare a class with the <code>class</code> keyword. The example throughout the slides is a star in a physics simulation:</p>
+  <pre><code><span class="k">class</span> <span class="t">Body</span> {
+    <span class="k">public</span>:
+        <span class="t">double</span> position_[<span class="n">3</span>];   <span class="c">// km</span>
+        <span class="t">double</span> velocity_[<span class="n">3</span>];   <span class="c">// km/h</span>
+        <span class="t">double</span> mass_;          <span class="c">// kg</span>
+};</code></pre>
+  <div class="box key">
+    <span class="box-title">Naming conventions (used all course)</span>
+    <ul style="margin:4px 0 0">
+      <li><strong>Class names are Capitalized</strong>: <code>Body</code>, <code>Rational</code>, <code>Array</code>.</li>
+      <li><strong>Member variables end with an underscore</strong>: <code>mass_</code>, <code>numer_</code>. (So you can tell a member from a local at a glance.)</li>
+    </ul>
+  </div>
+  <p>An <strong>object</strong> is one instance of a class. Access its members with the dot <code>.</code>:</p>
+  <pre><code><span class="t">Body</span> earth{ {<span class="n">149.6e6</span>, <span class="n">0.0</span>, <span class="n">0.0</span>}, {<span class="n">0.0</span>, <span class="n">107e3</span>, <span class="n">0.0</span>}, <span class="n">5.972e24</span> };
+
+std::cout &lt;&lt; earth.mass_ &lt;&lt; std::endl;        <span class="c">// read a member</span>
+earth.position_[<span class="n">0</span>] += <span class="n">0.1</span>*earth.velocity_[<span class="n">0</span>];   <span class="c">// write a member</span></code></pre>
+
+  <!-- 3 -->
+  <h2 id="passing">3. Passing objects — use (const) reference</h2>
+  <p>Objects can be passed to functions and returned, just like <code>int</code>. But passing <em>by value</em> copies <em>every</em> member — for a big object, that's a lot of needless copying.</p>
+  <pre><code><span class="c">// BAD: copies the whole Body twice</span>
+<span class="t">Body</span> center_of_mass( <span class="t">Body</span> a, <span class="t">Body</span> b );
+
+<span class="c">// GOOD: refers to the real arguments, no copy</span>
+<span class="t">Body</span> center_of_mass( <span class="t">Body</span> <span class="k">const</span> &amp;a, <span class="t">Body</span> <span class="k">const</span> &amp;b );</code></pre>
+  <div class="box key">
+    <span class="box-title">Rule of thumb</span>
+    <p>Pass objects by <strong><code>const</code> reference</strong> (<code>Body const &amp;a</code>) when you only read them — no copy, and can't accidentally modify them. Pass by plain reference (<code>Body &amp;a</code>) when you intend to modify them. Return by value is fine.</p>
+  </div>
+
+  <!-- 4 -->
+  <h2 id="namespaces">4. Namespaces, and what <code>std::cout</code> / <code>std::endl</code> really are</h2>
+  <p>A <strong>namespace</strong> is a named box for functions, types, and variables, so names don't collide. The standard library lives in the <code>std</code> namespace — that's the <code>std::</code> in <code>std::cout</code>, <code>std::string</code>, <code>std::sin</code>.</p>
+  <pre><code><span class="k">namespace</span> ca_uwaterloo_dwharder {
+    <span class="t">double</span> sin( <span class="t">double</span> x );   <span class="c">// our own sin, won't clash with std::sin</span>
+}
+<span class="c">// called as:</span>  ca_uwaterloo_dwharder::sin( x )</code></pre>
+  <p>Why bother? If you wrote your own <code>sec</code> function and a future C++ added <code>std::sec</code>, without namespaces your code would break or silently call the wrong one.</p>
+  <div class="box idea">
+    <span class="box-title">The surprising truth about <code>std::endl</code></span>
+    <p><code>std::cout</code> is an <strong>object</strong> of the class <code>std::ostream</code>. <code>std::endl</code> is actually a <strong>function</strong> that takes an <code>ostream&amp;</code> and returns it. When <code>cout</code> sees <code>std::endl</code> on its right, it calls <code>std::endl(std::cout)</code>. You can write your own: a function <code>bob(ostream&amp; out)</code> that prints "Bob!!!" and returns <code>out</code> — then <code>std::cout &lt;&lt; bob;</code> prints Bob!!!. This is the key to printing your own objects (§6).</p>
+  </div>
+
+  <!-- 5 -->
+  <h2 id="free">5. Free functions that work on objects</h2>
+  <p>Before member functions, the slides show ordinary functions operating on objects — a <code>Vector_3d</code> class and a <code>Rational</code> (fraction) class. Investigate/read with <code>const&amp;</code>; modify with plain <code>&amp;</code>.</p>
+  <pre><code><span class="k">class</span> <span class="t">Vector_3d</span> { <span class="k">public</span>: <span class="t">double</span> x_; <span class="t">double</span> y_; <span class="t">double</span> z_; };
+
+<span class="t">double</span> inner( <span class="t">Vector_3d</span> <span class="k">const</span> &amp;u, <span class="t">Vector_3d</span> <span class="k">const</span> &amp;v ) {   <span class="c">// read-only</span>
+    <span class="k">return</span> u.x_*v.x_ + u.y_*v.y_ + u.z_*v.z_;
+}
+<span class="k">void</span> normalize( <span class="t">Vector_3d</span> &amp;u ) {                          <span class="c">// modifies u</span>
+    <span class="t">double</span> n{ norm( u ) };
+    <span class="k">if</span> ( n != <span class="n">0.0</span> ) { u.x_ /= n; u.y_ /= n; u.z_ /= n; }
+}</code></pre>
+  <p>Returning multiple values? Make a small class (e.g. a <code>Pair</code> holding two indices) and return it — cleaner than several reference parameters.</p>
+
+  <!-- 6 -->
+  <h2 id="overload">6. Operator overloading — make your types feel built-in</h2>
+  <p>You can write <code>m + n</code> for ints. Wouldn't it be nice to write <code>p + q</code> for two fractions, or print <code>std::cout &lt;&lt; p</code>? <strong>Operator overloading</strong> lets you define what an operator means for your class.</p>
+  <pre><code><span class="c">// If both operands of '+' are Rational, call this function</span>
+<span class="t">Rational</span> <span class="k">operator</span>+( <span class="t">Rational</span> <span class="k">const</span> &amp;p, <span class="t">Rational</span> <span class="k">const</span> &amp;q ) {
+    <span class="k">return</span> <span class="t">Rational</span>{ p.numer_*q.denom_ + q.numer_*p.denom_,
+                     p.denom_*q.denom_ };
+}</code></pre>
+  <p>Almost every operator can be overloaded (arithmetic, comparison, assignment, etc.). A few can't: <code>::</code> and <code>.</code>.</p>
+  <div class="box warn">
+    <span class="box-title">The compiler knows NO math</span>
+    <p>It doesn't know that <code>+</code> is commutative. If you want both <code>2.5 * v</code> and <code>v * 2.5</code>, you must write <em>both</em> overloads. Similarly, define <code>!=</code>, <code>&lt;=</code>, <code>&gt;</code>, etc., even if they seem obvious.</p>
+  </div>
+  <div class="box key">
+    <span class="box-title">Reuse, reuse, reuse</span>
+    <p>Write one or two operators correctly, then build the rest on them: <code>operator!=</code> is just <code>!(u == v)</code>; <code>operator-</code> (binary) is <code>u + (-v)</code>; <code>operator&gt;=</code> is <code>!(p &lt; q)</code>. Fewer places to make mistakes.</p>
+  </div>
+
+  <h4>Printing your own objects: overload <code>&lt;&lt;</code></h4>
+  <p>The one everyone needs. The left operand is the <code>std::ostream</code>, the right is your object. Take and return the stream by reference:</p>
+  <pre><code>std::ostream &amp;<span class="k">operator</span>&lt;&lt;( std::ostream &amp;out, <span class="t">Vector_3d</span> <span class="k">const</span> &amp;u ) {
+    out &lt;&lt; <span class="s">"("</span> &lt;&lt; u.x_ &lt;&lt; <span class="s">", "</span> &lt;&lt; u.y_ &lt;&lt; <span class="s">", "</span> &lt;&lt; u.z_ &lt;&lt; <span class="s">")"</span>;
+    <span class="k">return</span> out;                         <span class="c">// return so you can chain &lt;&lt;</span>
+}</code></pre>
+  <div class="box warn">
+    <span class="box-title">Auto-assignment operators return by reference</span>
+    <p><code>+=</code>, <code>-=</code>, etc. must return the left-hand operand <em>by reference</em>: <code>Vector_3d &amp;operator+=(Vector_3d &amp;u, Vector_3d const &amp;v)</code>. Inside, do the work and <code>return u;</code>.</p>
+  </div>
+
+  <!-- 7 -->
+  <h2 id="encap">7. Encapsulation — the core idea of the whole chapter</h2>
+  <p>So far, anyone can reach in and wreck an object. A <code>Rational p{};</code> defaults to <code>0/0</code> — not a valid fraction. A user could set <code>p.denom_ = 0</code> and every arithmetic operation breaks. For the <code>Array</code> class (holding a pointer + capacity), the user could forget to clean up (leak), assign a wrong capacity, or double-delete.</p>
+  <div class="box idea">
+    <span class="box-title">The fix: hide the data (encapsulation)</span>
+    <p><strong>Encapsulation</strong> means putting a wall around the member variables so <em>users cannot touch them directly</em>. They can only go through functions you wrote, and those functions guarantee the object stays valid. The biology analogy from the slides: a cell membrane protects the inside; only specific transport proteins let the right things through.</p>
+  </div>
+  <table>
+    <tr><th>Label</th><th>Who can access it</th></tr>
+    <tr><td><code>public:</code></td><td>Anyone — this is the <strong>interface</strong>.</td></tr>
+    <tr><td><code>private:</code></td><td>Only the class's own constructors, member functions, destructor (and friends).</td></tr>
+  </table>
+  <div class="box key">
+    <span class="box-title">Why private matters even when nothing can go wrong</span>
+    <p>Suppose <code>Vector_3d</code> stores <code>x_, y_, z_</code> publicly and everyone uses them. Later you decide to store the data as spherical coordinates instead. If users touched <code>x_</code> directly, <strong>all their code breaks</strong>. If they only ever called <code>x()</code>, you just rewrite <code>x()</code> and nobody notices. Private members = freedom to change your design later.</p>
+  </div>
+  <div class="box warn">
+    <span class="box-title">Encapsulation is not security</span>
+    <p>The slides are blunt: C++ <code>private</code> protects against <em>mistakes</em>, not attackers. With one deliberate line, encapsulation can be broken. It's a safety rail, not a lock.</p>
+  </div>
+
+  <!-- 8 -->
+  <h2 id="memberfn">8. Member functions — functions that live inside the class</h2>
+  <p>You call a member function with the dot, the same as a member variable, but with arguments. You've been using them: <code>greeting.length()</code>, <code>std::cout.precision(16)</code>, <code>data.insert(n)</code> on a <code>std::set</code>.</p>
+  <pre><code>std::string greeting{ <span class="s">"G'day..."</span> };
+greeting.resize( greeting.length() - <span class="n">3</span> );   <span class="c">// member function on 'greeting'</span>
+greeting += <span class="s">" more text"</span>;
+greeting.clear();</code></pre>
+  <div class="box idea">
+    <span class="box-title">The whole point of member functions</span>
+    <p>Once you know <em>what</em> a class's member functions do, you can use the class without knowing <em>how</em> it's built inside. You have no idea how <code>std::set</code> stores its data — you don't need to. The three life stages of any object: <strong>constructor</strong> (birth), <strong>member functions</strong> (life), <strong>destructor</strong> (cleanup). The compiler schedules the constructor and destructor automatically.</p>
+  </div>
+
+  <!-- 9 -->
+  <h2 id="exceptions">9. Exceptions — reporting problems without crashing</h2>
+  <p>An <code>assert</code> is great during development: it stops the program and points at the problem. But asserts auto-terminate the user's program in production (bad!), and can be turned off entirely with <code>#define NDEBUG</code>.</p>
+  <p>For errors that can happen at run time (bad input, impossible result), <strong>throw an exception</strong> instead. If nobody catches it, the program stops — like an assert. But it <em>can</em> be caught, and then the program keeps running.</p>
+  <pre><code><span class="k">int</span> isqrt( <span class="k">int</span> n ) {
+    <span class="k">if</span> ( n &lt; <span class="n">0</span> ) {
+        <span class="k">throw</span> std::domain_error{
+            <span class="s">"Cannot compute the square root of "</span> + std::to_string( n )
+        };
+    }
+    <span class="c">// ... compute it ...</span>
+}</code></pre>
+  <p>Catch it with <code>try</code> / <code>catch</code>:</p>
+  <pre><code><span class="k">try</span> {
+    std::cout &lt;&lt; isqrt( -95810392 ) &lt;&lt; std::endl;
+} <span class="k">catch</span> ( std::domain_error &amp;e ) {
+    std::cout &lt;&lt; <span class="s">"Caught: "</span> &lt;&lt; e.what() &lt;&lt; std::endl;   <span class="c">// e.what() = the message</span>
+}
+std::cout &lt;&lt; <span class="s">"Please try again..."</span> &lt;&lt; std::endl;    <span class="c">// program continues!</span></code></pre>
+  <p>The exception classes (in <code>&lt;stdexcept&gt;</code>) split into two families:</p>
+  <table>
+    <tr><th>std::logic_error family</th><th>std::runtime_error family</th></tr>
+    <tr><td>The <em>programmer</em> should have prevented it (bad argument).<br><code>domain_error</code>, <code>invalid_argument</code>, <code>length_error</code>, <code>out_of_range</code></td><td>Only knowable at run time (bad input, overflow).<br><code>range_error</code>, <code>overflow_error</code>, <code>underflow_error</code></td></tr>
+  </table>
+  <div class="box key">
+    <span class="box-title">catch rules you'll be tested on</span>
+    <ul style="margin:4px 0 0">
+      <li><code>catch (...)</code> catches <em>anything</em> (like <code>if (true)</code>).</li>
+      <li>If the caught type doesn't match the thrown type, the exception keeps travelling (may terminate).</li>
+      <li>You can <strong>cascade</strong> catch blocks; the <em>first matching one</em> runs. So put specific types before general ones — a <code>catch(...)</code> placed first will grab everything.</li>
+    </ul>
+  </div>
+  <div class="box idea">
+    <span class="box-title">Assert vs throw — when to use which</span>
+    <p><strong>Assert</strong> = "this should be impossible; if it happens my code is wrong." <strong>Throw</strong> = "this is a real-world error I must handle gracefully." Why not throw everywhere? Exceptions are <em>expensive</em> — unwinding the call stack costs a lot, bad for embedded/real-time systems. (Real cost: the first Ariane&nbsp;5 rocket was destroyed by an uncaught exception.)</p>
+  </div>
+
+  <!-- 10 -->
+  <h2 id="ctor">10. Constructors — set the object up correctly at birth</h2>
+  <p>A constructor runs when an object is created and makes sure it starts valid. It's special:</p>
+  <ul>
+    <li>It has the <strong>same name as the class</strong>.</li>
+    <li>It has <strong>no return type</strong> (not even <code>void</code>).</li>
+    <li>You never call it directly — the compiler schedules it.</li>
+  </ul>
+  <pre><code><span class="k">class</span> <span class="t">Rational</span> {
+    <span class="k">public</span>:
+        <span class="t">Rational</span>();
+        <span class="t">Rational</span>( <span class="k">int</span> new_numer, <span class="k">int</span> new_denom = <span class="n">1</span> );   <span class="c">// default arg</span>
+        <span class="k">int</span> numer() <span class="k">const</span>;
+        <span class="k">int</span> denom() <span class="k">const</span>;
+    <span class="k">private</span>:
+        <span class="k">int</span> numer_;
+        <span class="k">int</span> denom_;
+        <span class="k">void</span> normalize();                 <span class="c">// private helper</span>
+        <span class="k">static</span> <span class="k">int</span> gcd( <span class="k">int</span> m, <span class="k">int</span> n );     <span class="c">// static helper</span>
+};
+
+<span class="t">Rational</span>::<span class="t">Rational</span>( <span class="k">int</span> new_numer, <span class="k">int</span> new_denom ):
+    numer_{ new_numer },        <span class="c">// member initializer list —</span>
+    denom_{ new_denom } {        <span class="c">// same ORDER as declared in the class!</span>
+    <span class="k">if</span> ( denom_ == <span class="n">0</span> ) {
+        <span class="k">throw</span> std::domain_error{ <span class="s">"The denominator must be non-zero"</span> };
+    }
+    normalize();                 <span class="c">// body runs after members are initialized</span>
+}</code></pre>
+  <div class="box key">
+    <span class="box-title">Four must-knows about constructors</span>
+    <ol style="margin:4px 0 0">
+      <li>Prefix the definition with <code>ClassName::</code> so the compiler knows it's a constructor, not a function.</li>
+      <li>The <strong>member initializer list</strong> (after the <code>:</code>) must list members in the <em>same order they're declared</em>.</li>
+      <li>You can have many constructors (different parameters) as long as the compiler can tell them apart.</li>
+      <li>Inside a constructor/member function, calling another member function or using a member variable applies to <em>this same object</em>.</li>
+    </ol>
+  </div>
+
+  <h4><code>const</code> member functions</h4>
+  <p>A member function marked <code>const</code> promises not to change any member variable. Getters are <code>const</code>:</p>
+  <pre><code><span class="k">int</span> <span class="t">Rational</span>::numer() <span class="k">const</span> { <span class="k">return</span> numer_; }   <span class="c">// can't modify members</span>
+<span class="k">void</span> <span class="t">Rational</span>::numer( <span class="k">int</span> n ) { numer_ = n; normalize(); }   <span class="c">// not const — it changes</span></code></pre>
+
+  <h4>Operator overloading as a member function</h4>
+  <p>You can write operators as members. Then the left operand is <em>this</em> object and the right is the argument. C++ prefers this style for operators that act on the class:</p>
+  <pre><code><span class="t">Rational</span> <span class="t">Rational</span>::<span class="k">operator</span>+( <span class="t">Rational</span> <span class="k">const</span> &amp;q ) <span class="k">const</span> {
+    <span class="k">return</span> <span class="t">Rational</span>{ numer()*q.denom() + q.numer()*denom(),
+                     denom()*q.denom() };
+}</code></pre>
+  <p>But if the <em>left</em> operand isn't your class (e.g. <code>int + Rational</code>), it <em>can't</em> be a member — write a free function and reuse: <code>return q + n;</code>.</p>
+
+  <!-- 11 -->
+  <h2 id="static">11. <code>static</code> and the "normal form" idea</h2>
+  <p>A <strong>static member function</strong> belongs to the class, not to any one object. Use it for a helper that doesn't need a specific instance — like <code>gcd</code>, which just takes two ints. A static function <em>cannot</em> touch non-static members (it has no object to touch).</p>
+  <div class="box idea">
+    <span class="box-title">Normal form — one canonical representation</span>
+    <p><code>-1/2</code>, <code>100/-200</code>, and <code>-47/94</code> are the same fraction. To store fractions consistently, pick a <strong>normal form</strong>: denominator always positive, and numerator/denominator share no common factor (divide both by their gcd). Then comparing two fractions is just comparing members. The private <code>normalize()</code> enforces this after every operation — and because the data is private, users can never un-normalize it.</p>
+  </div>
+
+  <!-- 12 -->
+  <h2 id="dtor">12. The destructor, copy constructor &amp; assignment — the big one for memory-owning classes</h2>
+  <p>This is the most important and most-tested idea in the chapter. It only matters for classes that <strong>own dynamically-allocated memory</strong> (a pointer member from <code>new</code>), like the <code>Array</code> class.</p>
+  <pre><code><span class="k">class</span> <span class="t">Array</span> {
+    <span class="k">public</span>:
+        <span class="t">Array</span>( std::size_t <span class="k">const</span> new_capacity, <span class="t">double</span> <span class="k">const</span> value = <span class="n">0.0</span> );
+        ~<span class="t">Array</span>();                              <span class="c">// destructor</span>
+    <span class="k">private</span>:
+        std::size_t capacity_;
+        <span class="t">double</span>     *array_;                     <span class="c">// owns new[] memory</span>
+};</code></pre>
+
+  <h4>The destructor — cleanup at death</h4>
+  <p>The destructor runs automatically when an object goes out of scope (or is <code>delete</code>d). Its name is <code>~ClassName</code> (<code>~</code> because it's the "opposite" of the constructor). It takes no arguments, there's only one, and you never call it. For a memory-owning class, it frees the memory:</p>
+  <pre><code><span class="t">Array</span>::~<span class="t">Array</span>() {
+    <span class="k">delete</span>[] array_;
+    array_    = <span class="k">nullptr</span>;
+    capacity_ = <span class="n">0</span>;
+}</code></pre>
+
+  <h4>Why the defaults are a disaster here</h4>
+  <p>By default, C++ copies/assigns objects by copying every member. For most classes that's perfect. For a class with a pointer, it copies the <em>pointer</em> (the address), not the data — so two objects now point at the <em>same</em> array:</p>
+  <div class="box trap">
+    <span class="box-title">Double-free and leaks (exam favourite)</span>
+    <p><strong>Copy problem:</strong> <code>Array copy{ data };</code> copies the pointer, so <code>data</code> and <code>copy</code> share one array. When both go out of scope, both destructors <code>delete[]</code> the <em>same</em> memory → double free → crash.</p>
+    <p style="margin-top:6px"><strong>Assignment problem:</strong> <code>more_data = data;</code> overwrites <code>more_data</code>'s pointer (leaking its old array) <em>and</em> makes both share <code>data</code>'s array (double free later). Two bugs in one line.</p>
+  </div>
+
+  <div class="box key">
+    <span class="box-title">The safe starting point for ANY class that owns memory</span>
+    <p>Begin by <strong>deleting</strong> copy and assignment so the compiler forbids them, then enable the ones you actually implement:</p>
+    <pre style="margin:8px 0 0"><code><span class="t">Array</span>( <span class="t">Array</span> <span class="k">const</span>  &amp;original ) = <span class="k">delete</span>;   <span class="c">// copy constructor</span>
+<span class="t">Array</span>( <span class="t">Array</span>       &amp;&amp;original ) = <span class="k">delete</span>;   <span class="c">// move constructor</span>
+<span class="t">Array</span> &amp;<span class="k">operator</span>=( <span class="t">Array</span> <span class="k">const</span>  &amp;rhs ) = <span class="k">delete</span>; <span class="c">// assignment</span>
+<span class="t">Array</span> &amp;<span class="k">operator</span>=( <span class="t">Array</span>       &amp;&amp;rhs ) = <span class="k">delete</span>; <span class="c">// move assignment</span></code></pre>
+  </div>
+
+  <h4>Copy constructor — a real, separate copy</h4>
+  <p>A <strong>copy</strong> happens when a new object is being <em>created</em> from an existing one. It must allocate its own memory and copy the values over (a "deep copy"):</p>
+  <pre><code><span class="t">Array</span>::<span class="t">Array</span>( <span class="t">Array</span> <span class="k">const</span> &amp;original ):
+    capacity_{ original.capacity() },
+    array_{ <span class="k">new</span> <span class="t">double</span>[capacity()] } {      <span class="c">// its OWN new memory</span>
+    <span class="k">for</span> ( std::size_t k{<span class="n">0</span>}; k &lt; capacity(); ++k ) {
+        array_[k] = original.array_[k];      <span class="c">// copy every value</span>
+    }
+}</code></pre>
+
+  <h4>Assignment operator — using <code>this</code> and copy-and-swap</h4>
+  <p>An <strong>assignment</strong> happens when an <em>already-existing</em> object is set to another. The tidy trick: make a copy, swap guts with it, return <code>*this</code>. The old guts die with the temporary copy.</p>
+  <pre><code><span class="t">Array</span> &amp;<span class="t">Array</span>::<span class="k">operator</span>=( <span class="t">Array</span> <span class="k">const</span> &amp;rhs ) {
+    <span class="t">Array</span> copy{ rhs };                      <span class="c">// deep-copy rhs (uses copy ctor)</span>
+    std::swap( capacity_, copy.capacity_ );
+    std::swap( array_,    copy.array_ );
+    <span class="k">return</span> *<span class="k">this</span>;                           <span class="c">// return this object</span>
+}</code></pre>
+  <div class="box idea">
+    <span class="box-title">What is <code>this</code>?</span>
+    <p>Inside any constructor/member function/destructor, <code>this</code> is a pointer holding the address of the object the function was called on. So <code>*this</code> <em>is</em> that object. Assignment operators return <code>*this</code> so you can chain <code>a = b = c</code>.</p>
+  </div>
+
+  <h4>Copy vs. assignment vs. move — one line each</h4>
+  <table>
+    <tr><th>Situation</th><th>Which runs</th></tr>
+    <tr><td><code>Array copy{ data };</code> (new object from old)</td><td>copy constructor</td></tr>
+    <tr><td><code>more_data = data;</code> (existing ← existing)</td><td>assignment operator</td></tr>
+    <tr><td>Source will die right after (e.g. a returned temporary)</td><td>move constructor / move operator (faster; can steal the memory). Compiler decides; you don't call it.</td></tr>
+  </table>
+
+  <h4>Accessing entries: <code>operator[]</code> vs <code>at()</code></h4>
+  <p>Two ways to reach an element, mirroring the real STL:</p>
+  <table>
+    <tr><th></th><th><code>operator[]</code></th><th><code>at()</code></th></tr>
+    <tr><td>Range checking?</td><td>No (faster, but no safety net)</td><td>Yes — throws <code>std::out_of_range</code> if the index is too big</td></tr>
+  </table>
+  <p>Each comes in two versions — a <code>const</code> one that returns a value (for reading) and a non-<code>const</code> one that returns a <em>reference</em> (so you can assign to it, like <code>data[k] = 5;</code>). The non-const reference version is used unless the object is <code>const</code>.</p>
+
+  <!-- 13 -->
+  <h2 id="dynobj">13. Dynamically allocating objects and the <code>-&gt;</code> operator</h2>
+  <p>You can <code>new</code> an object, not just an int. The constructor runs on <code>new</code>, the destructor on <code>delete</code>:</p>
+  <pre><code><span class="t">G</span> *p_item{ <span class="k">new</span> <span class="t">G</span>{<span class="n">3</span>} };   <span class="c">// constructor G(int) runs</span>
+<span class="k">delete</span> p_item;             <span class="c">// destructor ~G() runs</span>
+p_item = <span class="k">nullptr</span>;
+
+<span class="t">G</span> *a_items{ <span class="k">new</span> <span class="t">G</span>[<span class="n">3</span>]{ {<span class="n">101</span>}, {<span class="n">102</span>}, {<span class="n">103</span>} } };  <span class="c">// 3 constructors</span>
+<span class="k">delete</span>[] a_items;          <span class="c">// 3 destructors (use delete[] for arrays!)</span></code></pre>
+  <div class="box trap">
+    <span class="box-title">delete vs delete[] on objects — it matters even more now</span>
+    <p>Call plain <code>delete</code> on an array of objects and <strong>only the first object's destructor runs</strong> — the rest leak whatever they held. Match <code>new[]</code> with <code>delete[]</code>, always.</p>
+  </div>
+
+  <h4>The arrow operator <code>-&gt;</code></h4>
+  <p>When you have a <em>pointer</em> to an object, you can't use the dot. Use <code>-&gt;</code> to reach a member through a pointer. <code>p-&gt;member()</code> is shorthand for <code>(*p).member()</code>.</p>
+  <pre><code><span class="t">G</span> item{ <span class="n">42</span> };
+<span class="t">G</span> *p_item{ <span class="k">new</span> <span class="t">G</span>{<span class="n">91</span>} };
+std::cout &lt;&lt;   item.retrieve();     <span class="c">// object → use .</span>
+std::cout &lt;&lt; p_item-&gt;retrieve();    <span class="c">// pointer → use -&gt;</span></code></pre>
+  <div class="box key">
+    <span class="box-title">Dot or arrow? The simple rule</span>
+    <p>If printing the variable would show an <strong>address</strong> (it's a pointer), use <code>-&gt;</code>. Otherwise use <code>.</code>. The naming convention helps: <code>p_thing-&gt;member()</code> (and <code>delete p_thing;</code>), but <code>a_thing[k].member()</code> for an array (and <code>delete[] a_thing;</code>), and plain <code>thing.member()</code> for a regular object.</p>
+  </div>
+  <p>The chapter ends with a <code>Node</code> class that stores a value <em>and a pointer to another node of the same type</em> — the exact building block of Chapter 5's linked lists:</p>
+  <pre><code><span class="k">class</span> <span class="t">Node</span> {
+    <span class="k">public</span>:
+        <span class="k">int</span>   value_;
+        <span class="t">Node</span> *p_next_;     <span class="c">// a pointer to another Node!</span>
+};
+<span class="c">// p_91-&gt;p_next_-&gt;value_  reaches the value in the NEXT node</span></code></pre>
+
+  <!-- 14 -->
+  <h2 id="cheatsheet">14. Cheat sheet</h2>
+  <table>
+    <tr><th>Concept</th><th>Key point</th></tr>
+    <tr><td>Class / object</td><td>Class = the type; object = one instance.</td></tr>
+    <tr><td><code>public</code> / <code>private</code></td><td>Public = the interface anyone uses; private = the hidden data.</td></tr>
+    <tr><td>Constructor</td><td>Same name as class, no return type, member-init list in declared order.</td></tr>
+    <tr><td>Destructor <code>~Class()</code></td><td>Frees owned memory; runs automatically.</td></tr>
+    <tr><td><code>const</code> member fn</td><td>Promises not to change the object.</td></tr>
+    <tr><td>Overload <code>&lt;&lt;</code></td><td>Lets <code>std::cout &lt;&lt; obj</code> work; take &amp; return the stream by reference.</td></tr>
+    <tr><td>Copy ctor / assignment</td><td>Required when the class owns <code>new</code> memory — else double-free &amp; leaks.</td></tr>
+    <tr><td><code>this</code></td><td>Pointer to the current object; <code>*this</code> is the object itself.</td></tr>
+    <tr><td><code>.</code> vs <code>-&gt;</code></td><td>Dot for an object, arrow for a pointer to an object.</td></tr>
+    <tr><td>Exceptions</td><td><code>throw</code> / <code>try</code> / <code>catch</code>; <code>e.what()</code> gets the message.</td></tr>
+  </table>
+  <div class="box exam">
+    <span class="box-title">The class the final always asks for</span>
+    <p>A <code>Matrix</code> (or <code>Array</code>) class built on <em>one</em> dynamically-allocated array: constructor that allocates, destructor that frees, <code>operator()</code>/<code>operator[]</code> to access an entry (returning by reference), often a copy constructor, and an operator like <code>*=</code>. If you can write that from memory, you've nailed half the exam. Practice it until it's automatic.</p>
+  </div>
+
+  <div class="pager">
+    <a href="ch3-algorithms.html"><span class="dir">← Previous</span> Chapter 3 · Algorithms</a>
+    <a class="nxt" href="ch5-linked-lists.html"><span class="dir">Next →</span> Chapter 5 · Linked Lists</a>
+  </div>
+
+  <div class="footer">ECE&nbsp;150 Study Guide · Chapter 4 of 6. Code examples reproduced from the course lecture slides for study.</div>
+
+</div>
+</body>
+</html>

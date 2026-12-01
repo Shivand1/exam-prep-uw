@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ch 5 · Linked Lists · ECE 150</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<div class="topbar"><div class="inner">
+  <a class="brand" href="index.html">ECE&nbsp;150 <span>Study Guides</span></a>
+  <a href="ch2-pointers.html">2 · Pointers</a>
+  <a href="ch3-algorithms.html">3 · Algorithms</a>
+  <a href="ch4-classes.html">4 · Classes</a>
+  <a href="ch5-linked-lists.html">5 · Linked Lists</a>
+  <a href="ch6-inheritance.html">6 · Inheritance</a>
+  <a href="practice-questions.html">Practice</a>
+</div></div>
+
+<div class="wrap">
+
+  <header class="hero">
+    <span class="section-tag">Chapter 5</span>
+    <h1>Linked Lists</h1>
+    <p class="lead">A chain of little boxes, each holding a value and a pointer to the next box. The fix for arrays' biggest weaknesses — and a direct application of everything in Chapters 2 and 4.</p>
+  </header>
+
+  <div class="toc">
+    <div class="toc-title">On this page</div>
+    <ul>
+      <li><a href="#why">1. Why arrays aren't enough</a></li>
+      <li><a href="#node">2. The Node — one box in the chain</a></li>
+      <li><a href="#picture">3. The mental picture</a></li>
+      <li><a href="#class">4. The Linked_list class</a></li>
+      <li><a href="#pushfront">5. push_front</a></li>
+      <li><a href="#front-empty-pop">6. front, empty, pop_front</a></li>
+      <li><a href="#destructor">7. The destructor &amp; clear</a></li>
+      <li><a href="#walk">8. Walking the list</a></li>
+      <li><a href="#friend">9. Printing &amp; friends</a></li>
+      <li><a href="#size">10. A size member variable</a></li>
+      <li><a href="#tail">11. A tail pointer</a></li>
+      <li><a href="#concat">12. Concatenating two lists</a></li>
+      <li><a href="#cheatsheet">13. Cheat sheet</a></li>
+    </ul>
+  </div>
+
+  <!-- 1 -->
+  <h2 id="why">1. Why arrays aren't enough</h2>
+  <p>Arrays are great at some things and terrible at others.</p>
+  <table>
+    <tr><th>Arrays are good at…</th><th>Arrays are bad at…</th></tr>
+    <tr><td>Instant access to any entry by index ("random access"). Fast search if sorted.</td><td><strong>Fixed size</strong> — can't grow or shrink once allocated. <strong>Inserting at the front</strong> means shifting every entry over (slow). <strong>Wasting memory</strong> — you must reserve the worst-case size even if usually tiny.</td></tr>
+  </table>
+  <p>Inserting <code>17</code> at the front of a 10-entry array means copying all 10 entries one slot to the right — expensive. In an embedded system, reserving a huge array "just in case" wastes power, weight, heat, and money. Operating systems have queues that are usually empty but must handle any number of waiting programs. Arrays can't do this gracefully.</p>
+  <div class="box idea">
+    <span class="box-title">The linked-list idea</span>
+    <p>Instead of one solid block of memory, use many separate little boxes scattered across memory, each one pointing to the next. To add a box, just <code>new</code> one and link it in — no shifting, no fixed size. The cost: you lose instant index access (to reach box #5 you must walk through 1→2→3→4→5), and each <code>new</code> is a bit slow.</p>
+  </div>
+
+  <!-- 2 -->
+  <h2 id="node">2. The Node — one box in the chain</h2>
+  <p>Each box is a <code>Node</code>: it stores a value and the <em>address of the next node</em>. (This is exactly the <code>Node</code> class that ended Chapter 4.)</p>
+  <pre><code><span class="k">class</span> <span class="t">Node</span> {
+    <span class="k">private</span>:
+        <span class="t">double</span> value_;
+        <span class="t">Node</span>  *p_next_node_;   <span class="c">// a pointer to the NEXT Node</span>
+};</code></pre>
+  <p>The last node points to <code>nullptr</code> — that's how you know the chain has ended.</p>
+  <div class="box analogy">
+    <span class="box-title">Two ways to link nodes (same idea)</span>
+    <p>The slides first show nodes stored in an <em>array</em>, each remembering the <em>index</em> of the next node. Then they switch to the real version: nodes allocated with <code>new</code>, each remembering the <em>address</em> of the next node. These are the same idea — an address is really just "an index into all of memory." The address version has no fixed capacity, which is the whole point.</p>
+  </div>
+
+  <!-- 3 -->
+  <h2 id="picture">3. The mental picture</h2>
+  <p>A linked list is a <code>p_list_head_</code> pointer that points at the first node; each node points at the next; the last points at <code>nullptr</code>. Picture the list <code>6.5 → 9.1 → 4.2</code>:</p>
+  <div class="diagram">
+    <div class="node"><div class="ptr">head</div></div>
+    <span class="arrow">→</span>
+    <div class="node"><div class="val">6.5</div><div class="ptr">next →</div></div>
+    <span class="arrow">→</span>
+    <div class="node"><div class="val">9.1</div><div class="ptr">next →</div></div>
+    <span class="arrow">→</span>
+    <div class="node"><div class="val">4.2</div><div class="ptr">next →</div></div>
+    <span class="arrow">→</span>
+    <span class="nullp">nullptr</span>
+  </div>
+  <p>Printed as: <code>head -&gt; 6.5 -&gt; 9.1 -&gt; 4.2 -&gt; nullptr</code>. Every operation is just carefully re-aiming these arrows — and freeing boxes you unlink.</p>
+
+  <!-- 4 -->
+  <h2 id="class">4. The Linked_list class</h2>
+  <p>We wrap the chain in a class so users can't accidentally corrupt it. It owns dynamic memory (every node is <code>new</code>'d), so — straight from Chapter 4 — we delete the copy/assignment operations and write a real destructor.</p>
+  <pre><code><span class="k">class</span> <span class="t">Linked_list</span> {
+    <span class="k">public</span>:
+        <span class="t">Linked_list</span>();
+        ~<span class="t">Linked_list</span>();
+        <span class="t">Linked_list</span>( <span class="t">Linked_list</span> <span class="k">const</span> &amp;original ) = <span class="k">delete</span>;   <span class="c">// no accidental copies</span>
+        <span class="t">Linked_list</span> &amp;<span class="k">operator</span>=( <span class="t">Linked_list</span> <span class="k">const</span> &amp;rhs ) = <span class="k">delete</span>;
+        <span class="t">double</span> front() <span class="k">const</span>;
+        <span class="k">bool</span> empty() <span class="k">const</span>;
+        <span class="k">void</span> push_front( <span class="t">double</span> new_value );
+        <span class="k">void</span> pop_front();
+    <span class="k">private</span>:
+        <span class="t">Node</span> *p_list_head_;     <span class="c">// address of the first node (or nullptr if empty)</span>
+};
+
+<span class="t">Linked_list</span>::<span class="t">Linked_list</span>(): p_list_head_{ <span class="k">nullptr</span> } { }   <span class="c">// empty list = head is nullptr</span></code></pre>
+
+  <!-- 5 -->
+  <h2 id="pushfront">5. push_front — add a node at the start</h2>
+  <p>Adding at the front is a linked list's party trick: it's fast no matter how long the list is. You make a new node whose <code>next</code> is the current head, then point the head at the new node.</p>
+  <p>The slides show it starting with two cases (empty vs. not empty) and then simplifying them to a single line — a great demonstration of refactoring:</p>
+  <pre><code><span class="c">// The beautiful final version — handles empty AND non-empty lists</span>
+<span class="k">void</span> <span class="t">Linked_list</span>::push_front( <span class="t">double</span> new_value ) {
+    p_list_head_ = <span class="k">new</span> <span class="t">Node</span>{ new_value, p_list_head_ };
+}</code></pre>
+  <div class="box idea">
+    <span class="box-title">Why one line works for both cases</span>
+    <p>If the list is empty, <code>p_list_head_</code> is <code>nullptr</code>, so the new node's <code>next</code> becomes <code>nullptr</code> — correct, it's the only (and last) node. If the list is non-empty, the new node's <code>next</code> becomes the old first node — correct. The empty case isn't special; <code>nullptr</code> <em>is</em> the right "next" for a lone node. The slides reach this by noticing both branches became identical.</p>
+  </div>
+
+  <!-- 6 -->
+  <h2 id="front-empty-pop">6. front, empty, and pop_front</h2>
+
+  <h4><code>front()</code> — read the first value</h4>
+  <pre><code><span class="t">double</span> <span class="t">Linked_list</span>::front() <span class="k">const</span> {
+    <span class="k">if</span> ( p_list_head_ != <span class="k">nullptr</span> ) {
+        <span class="k">return</span> p_list_head_-&gt;value();
+    } <span class="k">else</span> {
+        <span class="k">throw</span> std::out_of_range{ <span class="s">"The linked list is empty"</span> };
+    }
+}</code></pre>
+
+  <h4><code>empty()</code> — ask if the list has anything in it</h4>
+  <pre><code><span class="k">bool</span> <span class="t">Linked_list</span>::empty() <span class="k">const</span> {
+    <span class="k">return</span> ( p_list_head_ == <span class="k">nullptr</span> );   <span class="c">// no "if/else return true/false" needed!</span>
+}</code></pre>
+  <div class="box key">
+    <span class="box-title">Style lesson</span>
+    <p><code>return (p_list_head_ == nullptr);</code> is better than a four-line <code>if/else</code> that returns <code>true</code>/<code>false</code> — the comparison <em>already is</em> a bool. Also, using <code>empty()</code> everywhere (instead of writing <code>p_list_head_ == nullptr</code> repeatedly) means that if you later change how emptiness is stored, you only fix one place.</p>
+  </div>
+
+  <h4><code>pop_front()</code> — remove the first node (the temp-pointer trick)</h4>
+  <p>This is where people leak or crash. You must free the old head, but you also need its <code>next</code> to re-aim the head. Do it in the right order with a temporary pointer:</p>
+  <pre><code><span class="k">void</span> <span class="t">Linked_list</span>::pop_front() {
+    <span class="k">if</span> ( !empty() ) {
+        <span class="t">Node</span> *p_old_head{ p_list_head_ };        <span class="c">// 1. remember the old head</span>
+        p_list_head_ = p_list_head_-&gt;p_next_node(); <span class="c">// 2. head jumps to the second node</span>
+        <span class="k">delete</span> p_old_head;                        <span class="c">// 3. now safe to free the old one</span>
+        p_old_head = <span class="k">nullptr</span>;
+    }
+}</code></pre>
+  <div class="box trap">
+    <span class="box-title">The two wrong orders (both appear on slides as "what's the problem?")</span>
+    <ul style="margin:4px 0 0">
+      <li><strong>Delete first, then read next:</strong> <code>delete p_list_head_; p_list_head_ = p_list_head_-&gt;p_next_node();</code> — you just read <code>next</code> out of memory you already freed. Dangling-pointer bug.</li>
+      <li><strong>Move head first, then delete head:</strong> now <code>p_list_head_</code> points at the <em>second</em> node, so <code>delete p_list_head_</code> frees the <em>wrong</em> node and leaks the first.</li>
+    </ul>
+    <p style="margin-top:6px">The fix is the temp pointer: save the old head, advance, <em>then</em> delete the saved one.</p>
+  </div>
+
+  <!-- 7 -->
+  <h2 id="destructor">7. The destructor and <code>clear()</code> — don't leak the whole chain</h2>
+  <p>When a <code>Linked_list</code> goes out of scope, if you do nothing, every node leaks. The destructor must free them all — and the easy way is to reuse <code>pop_front</code>:</p>
+  <pre><code><span class="k">void</span> <span class="t">Linked_list</span>::clear() {
+    <span class="k">while</span> ( !empty() ) {
+        pop_front();          <span class="c">// pop (and delete) one node at a time until empty</span>
+    }
+}
+
+<span class="t">Linked_list</span>::~<span class="t">Linked_list</span>() {
+    clear();                  <span class="c">// the destructor just clears everything</span>
+}</code></pre>
+  <div class="box key">
+    <span class="box-title">Reuse beats cleverness</span>
+    <p>There are "hard ways" to write the destructor (manually walking and deleting). The easy, correct way reuses the <code>pop_front</code> you already tested. Build big operations out of small, trusted ones.</p>
+  </div>
+
+  <!-- 8 -->
+  <h2 id="walk">8. Walking (traversing) the list</h2>
+  <p>Almost every other operation (<code>size</code>, <code>find</code>, <code>back</code>, <code>erase</code>…) needs to visit each node in turn. Memorize this idiom — it's the linked-list equivalent of a <code>for</code> loop over an array:</p>
+  <pre><code><span class="c">// The universal "walk the list" loop</span>
+<span class="k">for</span> ( <span class="t">Node</span> *p_node{ p_list_head_ };
+     p_node != <span class="k">nullptr</span>;
+     p_node = p_node-&gt;p_next_node() ) {
+    <span class="c">// use p_node-&gt;value() here</span>
+}</code></pre>
+  <p>Counting the list size is just this loop with a counter:</p>
+  <pre><code>std::size_t <span class="t">Linked_list</span>::size() <span class="k">const</span> {
+    std::size_t list_size{ <span class="n">0</span> };
+    <span class="k">for</span> ( <span class="t">Node</span> *p_node{ p_list_head_ }; p_node != <span class="k">nullptr</span>;
+         p_node = p_node-&gt;p_next_node() ) {
+        ++list_size;
+    }
+    <span class="k">return</span> list_size;
+}</code></pre>
+  <div class="box exam">
+    <span class="box-title">This is what the final tests</span>
+    <p>Linked-list exam questions are almost always: "write a member function that walks the list and does X without leaking." To <em>erase</em> a node you must stop at the node <em>before</em> it, re-aim its <code>next</code> past the target, then <code>delete</code> the target. To delete a run of nodes, keep a temp pointer to each before unlinking it. Always ask: did I free every node I unlinked, and did I avoid reading freed memory?</p>
+  </div>
+
+  <!-- 9 -->
+  <h2 id="friend">9. Printing a list, and the <code>friend</code> keyword</h2>
+  <p>To print a list with <code>std::cout &lt;&lt; data</code>, overload <code>&lt;&lt;</code> and walk the list. But the loop needs <code>p_list_head_</code>, which is <strong>private</strong> — a plain function can't see it.</p>
+  <p>The fix: declare that function a <strong>friend</strong>. A friend is a specific function (or class) you explicitly allow to reach your private members.</p>
+  <pre><code><span class="k">class</span> <span class="t">Linked_list</span> {
+    <span class="c">// ...</span>
+    <span class="k">private</span>:
+        <span class="t">Node</span> *p_list_head_;
+        <span class="k">friend</span> std::ostream &amp;<span class="k">operator</span>&lt;&lt;( std::ostream &amp;out,
+                                        <span class="t">Linked_list</span> <span class="k">const</span> &amp;list );
+};
+
+std::ostream &amp;<span class="k">operator</span>&lt;&lt;( std::ostream &amp;out, <span class="t">Linked_list</span> <span class="k">const</span> &amp;list ) {
+    out &lt;&lt; <span class="s">"head -&gt; "</span>;
+    <span class="k">for</span> ( <span class="t">Node</span> *p_node{ list.p_list_head_ };   <span class="c">// allowed — it's a friend</span>
+         p_node != <span class="k">nullptr</span>; p_node = p_node-&gt;p_next_node() ) {
+        out &lt;&lt; p_node-&gt;value() &lt;&lt; <span class="s">" -&gt; "</span>;
+    }
+    out &lt;&lt; <span class="s">"nullptr"</span>;
+    <span class="k">return</span> out;
+}</code></pre>
+  <div class="box warn">
+    <span class="box-title">friend is a deliberate hole in encapsulation</span>
+    <p>Use it sparingly — only for things that genuinely need inside access, like <code>operator&lt;&lt;</code>. Giving friendship away freely defeats the point of making members private.</p>
+  </div>
+
+  <!-- 10 -->
+  <h2 id="size">10. Adding a <code>size_</code> member variable</h2>
+  <p>Counting nodes with a loop every time is slow. Keep a <code>list_size_</code> member and update it whenever the count changes — then <code>size()</code> just returns it instantly.</p>
+  <pre><code><span class="k">void</span> <span class="t">Linked_list</span>::push_front( <span class="t">double</span> new_value ) {
+    p_list_head_ = <span class="k">new</span> <span class="t">Node</span>{ new_value, p_list_head_ };
+    ++list_size_;       <span class="c">// keep it in sync</span>
+}</code></pre>
+  <div class="box key">
+    <span class="box-title">The "consistent state" discipline (a real exam-grading criterion)</span>
+    <p>Only <code>push_front</code>, <code>pop_front</code>, and <code>clear</code> change the node count — and <code>clear</code> uses <code>pop_front</code>, so you only touch two functions. When updating, change <strong>all related members together, in declared order, close together</strong>, so the object is never left in a state where <code>list_size_</code> disagrees with the real number of nodes. The slides even mark the risky lines <code>// Begin critical code</code> … <code>// End critical code</code>. An object caught mid-update, with mismatched members, is the source of nasty bugs.</p>
+  </div>
+
+  <!-- 11 -->
+  <h2 id="tail">11. Adding a tail pointer — fast <code>push_back</code></h2>
+  <p>Adding at the <em>back</em> normally means walking the whole list to find the last node — slow. Keep a second pointer, <code>p_list_tail_</code>, always aimed at the last node, and <code>push_back</code> becomes fast.</p>
+  <div class="diagram">
+    <div class="node"><div class="ptr">head</div></div>
+    <span class="arrow">→</span>
+    <div class="node"><div class="val">6.5</div></div>
+    <span class="arrow">→</span>
+    <div class="node"><div class="val">9.1</div></div>
+    <span class="arrow">→</span>
+    <div class="node"><div class="val">4.2</div></div>
+    <span class="arrow">←</span>
+    <div class="node"><div class="ptr">tail</div></div>
+  </div>
+  <p>Why want this? A <strong>queue</strong>: a web server stores incoming requests, serving the front one (<code>pop_front</code>) while new ones arrive at the back (<code>push_back</code>) — first come, first served.</p>
+  <pre><code><span class="k">void</span> <span class="t">Linked_list</span>::push_back( <span class="t">double</span> new_value ) {
+    <span class="k">if</span> ( empty() ) {
+        push_front( new_value );                       <span class="c">// sets head AND tail</span>
+    } <span class="k">else</span> {
+        p_list_tail_-&gt;p_next_node( <span class="k">new</span> <span class="t">Node</span>{ new_value, <span class="k">nullptr</span> } );
+        p_list_tail_ = p_list_tail_-&gt;p_next_node();     <span class="c">// tail follows to the new last node</span>
+        ++list_size_;
+    }
+}</code></pre>
+  <div class="box trap">
+    <span class="box-title">Keep head AND tail in sync</span>
+    <p>Now <em>three</em> members must stay consistent. <code>push_front</code> on an empty list must also set the tail. <code>pop_front</code> that empties the list must set the tail to <code>nullptr</code>. And here's the catch: <code>pop_back</code> is <em>still slow</em> — to remove the last node you must find the <em>second-to-last</em> one, which means walking the whole list. A tail pointer speeds up <em>adding</em> at the back, not <em>removing</em>.</p>
+  </div>
+
+  <!-- 12 -->
+  <h2 id="concat">12. Concatenating two lists</h2>
+  <p>To splice an entire list onto the front or back of another, you <em>move</em> the nodes (don't copy them) by re-aiming pointers. The reusable helper is <code>swap</code>, which trades all three member variables between two lists:</p>
+  <pre><code><span class="k">void</span> <span class="t">Linked_list</span>::swap( <span class="t">Linked_list</span> &amp;list ) {
+    std::swap( p_list_head_, list.p_list_head_ );
+    std::swap( p_list_tail_, list.p_list_tail_ );
+    std::swap( list_size_,   list.list_size_ );
+}</code></pre>
+  <p>Then <code>push_back(a_list)</code> is cleverly just: swap the two lists, then <code>push_front</code> the (now swapped) other list. Reuse again.</p>
+  <div class="box trap">
+    <span class="box-title">Two classic concatenation gotchas</span>
+    <ul style="margin:4px 0 0">
+      <li><strong>Don't call <code>clear()</code> on the emptied source list</strong> — its nodes now belong to the other list, so clearing it would delete live nodes and leave the other list full of dangling pointers. Instead just reset the source's members to empty (<code>head = tail = nullptr, size = 0</code>).</li>
+      <li><strong>Pushing a list onto itself</strong> (<code>data.push_front(data)</code>) is a disaster — the list would point into itself forever. Guard against it: <code>if (this == &amp;list) throw std::invalid_argument{...};</code>. (<code>this</code> is the address of the current object — compare it to the argument's address.)</li>
+    </ul>
+  </div>
+
+  <!-- 13 -->
+  <h2 id="cheatsheet">13. Cheat sheet</h2>
+  <table>
+    <tr><th>Operation</th><th>Fast?</th><th>Key move</th></tr>
+    <tr><td><code>push_front</code></td><td>✅ fast</td><td><code>p_list_head_ = new Node{ v, p_list_head_ };</code></td></tr>
+    <tr><td><code>pop_front</code></td><td>✅ fast</td><td>temp pointer → advance head → delete temp</td></tr>
+    <tr><td><code>front</code> / <code>empty</code></td><td>✅ fast</td><td>read head / compare head to <code>nullptr</code></td></tr>
+    <tr><td><code>push_back</code></td><td>✅ with tail pointer</td><td>link new node off the tail, move tail</td></tr>
+    <tr><td><code>pop_back</code></td><td>❌ slow</td><td>must walk to the second-to-last node</td></tr>
+    <tr><td><code>size</code></td><td>✅ with <code>size_</code> member</td><td>return the counter</td></tr>
+    <tr><td>walk / find / erase</td><td>—</td><td>the <code>for(Node* p…; p; p = p-&gt;next)</code> loop</td></tr>
+  </table>
+  <div class="box key">
+    <span class="box-title">Two rules that prevent 90% of linked-list bugs</span>
+    <ol style="margin:4px 0 0">
+      <li>Before you <code>delete</code> a node, make sure nothing still needs to read it (save its <code>next</code> in a temp pointer first).</li>
+      <li>After re-aiming pointers, every node is either reachable from the head or has been <code>delete</code>d — never both, never neither.</li>
+    </ol>
+  </div>
+
+  <div class="pager">
+    <a href="ch4-classes.html"><span class="dir">← Previous</span> Chapter 4 · Classes</a>
+    <a class="nxt" href="ch6-inheritance.html"><span class="dir">Next →</span> Chapter 6 · Inheritance</a>
+  </div>
+
+  <div class="footer">ECE&nbsp;150 Study Guide · Chapter 5 of 6. Code examples reproduced from the course lecture slides for study.</div>
+
+</div>
+</body>
+</html>

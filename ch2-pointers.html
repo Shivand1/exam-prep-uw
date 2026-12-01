@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ch 2 · Addresses &amp; Pointers · ECE 150</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<div class="topbar"><div class="inner">
+  <a class="brand" href="index.html">ECE&nbsp;150 <span>Study Guides</span></a>
+  <a href="ch2-pointers.html">2 · Pointers</a>
+  <a href="ch3-algorithms.html">3 · Algorithms</a>
+  <a href="ch4-classes.html">4 · Classes</a>
+  <a href="ch5-linked-lists.html">5 · Linked Lists</a>
+  <a href="ch6-inheritance.html">6 · Inheritance</a>
+  <a href="practice-questions.html">Practice</a>
+</div></div>
+
+<div class="wrap">
+
+  <header class="hero">
+    <span class="section-tag">Chapter 2</span>
+    <h1>Addresses &amp; Pointers</h1>
+    <p class="lead">How to talk about <em>where</em> something lives in memory — and how to ask the computer for more memory while your program is running.</p>
+  </header>
+
+  <div class="toc">
+    <div class="toc-title">On this page</div>
+    <ul>
+      <li><a href="#memory">1. Memory is a street of mailboxes</a></li>
+      <li><a href="#pointer">2. A pointer holds an address</a></li>
+      <li><a href="#amp-star">3. The two operators: &amp; and *</a></li>
+      <li><a href="#sizet">4. std::size_t</a></li>
+      <li><a href="#why">5. Why we even need pointers</a></li>
+      <li><a href="#new">6. new — asking for memory</a></li>
+      <li><a href="#newarray">7. new[] — dynamic arrays</a></li>
+      <li><a href="#lifetime">8. Lifetime: memory outlives the function</a></li>
+      <li><a href="#bugs">9. The three pointer bugs</a></li>
+      <li><a href="#grow">10. The growable-array pattern</a></li>
+      <li><a href="#const">11. Protecting pointers with const</a></li>
+      <li><a href="#cheatsheet">12. Cheat sheet</a></li>
+    </ul>
+  </div>
+
+  <!-- 1 -->
+  <h2 id="memory">1. Memory is a street of mailboxes</h2>
+  <p>Think of your computer's memory as a very long street. Every house on the street has a mailbox, and every mailbox has a unique house number. In computer terms:</p>
+  <ul>
+    <li>Each mailbox holds <strong>one byte</strong> (8 bits) of data. Memory is <strong>byte-addressable</strong> — every single byte has its own number.</li>
+    <li>That house number is called an <strong>address</strong>.</li>
+    <li>Addresses are written in <strong>hexadecimal</strong> (base 16) because it's compact, e.g. <code>0x7fff725f073c</code>.</li>
+  </ul>
+  <p>How big is a house number? It depends on the computer (the "processor"):</p>
+  <table class="kv">
+    <tr><th>Processor</th><th>Address size</th></tr>
+    <tr><td>PIC 10F200 microcontroller (costs &lt; 50¢)</td><td>8 bits</td></tr>
+    <tr><td>Older / small microcontrollers</td><td>up to 32 bits</td></tr>
+    <tr><td>Most computers today (your laptop)</td><td><strong>64 bits = 8 bytes</strong></td></tr>
+  </table>
+  <div class="box idea">
+    <span class="box-title">Why does address size matter?</span>
+    <p>An address is just a number, so it needs a place to be stored. On a 64-bit computer, every address is 8 bytes — no matter what it points at. <code>sizeof(int*)</code>, <code>sizeof(double*)</code>, <code>sizeof(bool*)</code> are all <strong>8</strong> on your machine. The thing being pointed at can be any size; the <em>pointer</em> is always one address-sized number.</p>
+  </div>
+
+  <!-- 2 -->
+  <h2 id="pointer">2. A pointer is just a variable that holds an address</h2>
+  <p>A normal variable holds a value, like <code>int n = 42;</code>. A <strong>pointer</strong> holds an <em>address</em> — the location of some other value. That's the entire idea.</p>
+  <p>You declare a pointer by putting an asterisk <code>*</code> after the type. The type tells C++ <em>what kind</em> of thing lives at that address, so it knows how to read it.</p>
+  <pre><code><span class="k">int</span>    array_a[<span class="n">10</span>];
+<span class="t">double</span> array_b[<span class="n">10</span>];
+
+<span class="k">int</span>    *addr_a{ array_a };    <span class="c">// "address of an int"</span>
+<span class="t">double</span> *addr_b{ array_b };    <span class="c">// "address of a double"</span></code></pre>
+  <p>You can read <code>double *p_var;</code> out loud two equally-correct ways:</p>
+  <ul>
+    <li>"a variable that stores the address of a double", or</li>
+    <li>"a pointer to a double".</li>
+  </ul>
+  <div class="box key">
+    <span class="box-title">Naming convention used all course</span>
+    <p>Every pointer name starts with <code>p_</code> — e.g. <code>p_value</code>, <code>p_head</code>. It's not required by C++, but the course (and industry) uses it so a reader instantly knows "this holds an address." Dynamically-allocated <em>arrays</em> often get <code>a_</code> (e.g. <code>a_data</code>).</p>
+  </div>
+
+  <!-- 3 -->
+  <h2 id="amp-star">3. The two operators you must never mix up: <code>&amp;</code> and <code>*</code></h2>
+  <p>These two are opposites. They are the whole language of pointers.</p>
+  <table>
+    <tr><th>Operator</th><th>Name</th><th>What it does</th><th>Plain English</th></tr>
+    <tr><td><code>&amp;x</code></td><td>address-of</td><td>gives you the address <em>of</em> variable <code>x</code></td><td>"Where does <code>x</code> live?"</td></tr>
+    <tr><td><code>*p</code></td><td>dereference</td><td>gives you the value <em>stored at</em> the address in <code>p</code></td><td>"What's inside the mailbox <code>p</code> points to?"</td></tr>
+  </table>
+  <p>Here is the key example from the slides. Watch how changing <code>*p_datum</code> also changes <code>n</code>, and vice-versa — because they are the <em>same</em> memory:</p>
+  <pre><code><span class="k">int</span> main() {
+    <span class="k">int</span> n{ <span class="n">42</span> };
+    <span class="k">int</span> *p_datum{ &amp;n };          <span class="c">// p_datum now holds the address of n</span>
+
+    std::cout &lt;&lt;  p_datum &lt;&lt; std::endl;   <span class="c">// prints an address, e.g. 0x7fff...</span>
+    std::cout &lt;&lt; *p_datum &lt;&lt; std::endl;   <span class="c">// prints 42  (the value at that address)</span>
+
+    *p_datum = <span class="n">100</span>;               <span class="c">// change n THROUGH the pointer</span>
+    std::cout &lt;&lt; *p_datum &lt;&lt; <span class="s">" == "</span> &lt;&lt; n &lt;&lt; std::endl;  <span class="c">// 100 == 100</span>
+
+    n = <span class="n">99</span>;                       <span class="c">// change n directly</span>
+    std::cout &lt;&lt; *p_datum &lt;&lt; <span class="s">" == "</span> &lt;&lt; n &lt;&lt; std::endl;  <span class="c">// 99 == 99</span>
+    <span class="k">return</span> <span class="n">0</span>;
+}</code></pre>
+  <div class="box analogy">
+    <span class="box-title">The phone-number analogy (used later for memory leaks too)</span>
+    <p>A pointer is like a friend's phone number written on a sticky note. <code>&amp;friend</code> is getting their number. <code>*p</code> is calling the number and talking to them. If you lose the sticky note, your friend still exists — but you can never reach them again. Hold that thought; it's exactly what a <em>memory leak</em> is.</p>
+  </div>
+
+  <h4>Reading C++ declarations (a clever trick from the slides)</h4>
+  <p>The original C rule: a declaration shows you <em>how to get an int value out of the thing</em>.</p>
+  <table>
+    <tr><th>Declaration</th><th>To get an int value, you write…</th></tr>
+    <tr><td><code>int n;</code></td><td><code>n</code></td></tr>
+    <tr><td><code>int array[10];</code></td><td><code>array[k]</code></td></tr>
+    <tr><td><code>int *p_datum;</code></td><td><code>*p_datum</code></td></tr>
+    <tr><td><code>int gcd(int m, int n);</code></td><td><code>gcd(n1, n2)</code></td></tr>
+  </table>
+
+  <!-- 4 -->
+  <h2 id="sizet">4. <code>std::size_t</code> — the right type for array sizes and indices</h2>
+  <p>You could use an <code>int</code> to index an array, but the biggest <code>int</code> is about 4 billion, and a 64-bit machine can hold bigger arrays than that. The size that's "big enough for this processor" has a name:</p>
+  <p><strong><code>std::size_t</code></strong> is an <em>unsigned</em> integer type that is always guaranteed to be able to hold the largest possible array index on your machine (4 bytes on a 32-bit computer, 8 bytes on a 64-bit one). From Chapter&nbsp;2 onward, <em>anything that counts or indexes an array is <code>std::size_t</code></em>.</p>
+  <div class="box trap">
+    <span class="box-title">The #1 size_t trap — it can't go below zero</span>
+    <p><code>std::size_t</code> is <strong>unsigned</strong>. If it's <code>0</code> and you subtract <code>1</code>, it does <em>not</em> become <code>-1</code> — it wraps around to a gigantic number (<code>0xffff…f</code>). This single fact breaks binary search and loops that count down past zero. You'll see it bite in Chapter&nbsp;3. Remember: <strong>unsigned minus one past zero = huge</strong>.</p>
+  </div>
+
+  <!-- 5 -->
+  <h2 id="why">5. Why we even need pointers</h2>
+  <p>Two hard limits of ordinary (local) variables and arrays motivate everything in this chapter:</p>
+  <ol>
+    <li><strong>Arrays have a fixed size.</strong> You pick the capacity when you write the code. What if you don't know how much data you'll get — one number, or a million?</li>
+    <li><strong>Local variables die when their function returns.</strong> What if you need some memory to keep existing <em>after</em> the function that made it is finished?</li>
+  </ol>
+  <p>The fix for both is <strong>dynamic memory</strong>: asking the operating system for memory while the program runs, and getting back an <em>address</em> you store in a pointer.</p>
+  <div class="box analogy">
+    <span class="box-title">Static vs. dynamic, in one picture</span>
+    <p><strong>Static memory</strong> (local variables, parameters) is like a seat assigned to you at a theatre — the usher (compiler) decides it before the show, and it's gone the moment you leave. <strong>Dynamic memory</strong> (the "heap") is like renting a storage unit — you ask for it when you need it, it stays rented until <em>you</em> hand back the key, and you keep the key (the address) in your pocket (a pointer).</p>
+  </div>
+
+  <!-- 6 -->
+  <h2 id="new">6. <code>new</code> — asking the operating system for memory</h2>
+  <p>The <code>new</code> operator does three things in one step:</p>
+  <ol class="steps">
+    <li>You give it a <strong>type</strong> (and optionally an initial value).</li>
+    <li>It asks the operating system for enough bytes to hold that type (the compiler knows an <code>int</code> is 4 bytes, so it asks for 4).</li>
+    <li>It returns the <strong>address</strong> the OS hands back, which you store in a pointer.</li>
+  </ol>
+  <pre><code><span class="k">int</span> main() {
+    <span class="k">int</span> *p_int{};                 <span class="c">// a pointer, initialized to the zero address</span>
+    p_int = <span class="k">new</span> <span class="k">int</span>{ <span class="n">42</span> };        <span class="c">// ask OS for 4 bytes, put 42 there, store the address</span>
+
+    std::cout &lt;&lt;  p_int &lt;&lt; std::endl;  <span class="c">// the address</span>
+    std::cout &lt;&lt; *p_int &lt;&lt; std::endl;  <span class="c">// 42</span>
+
+    *p_int = <span class="n">91</span>;                   <span class="c">// use the memory like any variable</span>
+    <span class="k">return</span> <span class="n">0</span>;
+}</code></pre>
+  <p>You can also allocate and store the address in one line: <code>int *p_int{ new int{42} };</code></p>
+
+  <h4><code>delete</code> — handing the memory back</h4>
+  <p>When you're done, <code>delete</code> tells the OS "I no longer need the bytes at this address." The OS flags them as free to reuse.</p>
+  <pre><code>p_int = <span class="k">new</span> <span class="k">int</span>{ <span class="n">42</span> };
+<span class="c">// ... use it ...</span>
+<span class="k">delete</span> p_int;        <span class="c">// hand the memory back</span>
+p_int = <span class="k">nullptr</span>;    <span class="c">// forget the address — crucial, see §9</span></code></pre>
+  <div class="box warn">
+    <span class="box-title">delete does NOT change your pointer</span>
+    <p>After <code>delete p_int;</code>, the variable <code>p_int</code> <em>still holds the same address</em> — <code>delete</code> only talks to the OS. That's why you follow it with <code>p_int = nullptr;</code>. Printing <code>p_int</code> before and after <code>delete</code> shows the <em>same</em> value. The memory is gone; the sticky note still has the number on it.</p>
+  </div>
+  <p>If the program just ends, the OS reclaims everything anyway — so for tiny programs a missing <code>delete</code> is harmless. For long-running programs (a browser tab, an embedded system) it's a serious bug.</p>
+
+  <!-- 7 -->
+  <h2 id="newarray">7. <code>new[]</code> and <code>delete[]</code> — dynamic arrays</h2>
+  <p>To allocate an <em>array</em> whose size you decide at run time, use <code>new type[count]</code>. To free it, you <strong>must</strong> use <code>delete[]</code> (with the square brackets).</p>
+  <pre><code><span class="k">int</span> main() {
+    std::size_t capacity{ <span class="n">100</span> };
+    <span class="t">double</span> *array{ <span class="k">new</span> <span class="t">double</span>[capacity] };   <span class="c">// array of 100 doubles</span>
+
+    <span class="k">for</span> ( std::size_t k{<span class="n">0</span>}; k &lt; capacity; ++k ) {
+        array[k] = std::sin( <span class="n">0.1</span>*k );
+    }
+
+    <span class="k">delete</span>[] array;        <span class="c">// note the [] — frees the whole array</span>
+    array = <span class="k">nullptr</span>;
+    <span class="k">return</span> <span class="n">0</span>;
+}</code></pre>
+  <p>Add empty braces <code>{}</code> to <em>initialize every entry to zero</em>: <code>new int[100]{}</code>. Leaving them off is faster but the entries start as garbage — the choice is a real trade-off (initialization has a cost).</p>
+  <div class="box trap">
+    <span class="box-title">delete vs delete[] — getting it wrong is a real exam/bug item</span>
+    <p>Allocated with <code>new type</code> → free with <code>delete</code>. Allocated with <code>new type[n]</code> → free with <code>delete[]</code>. If you call plain <code>delete</code> on an array (Ch&nbsp;4 shows this exact slide), only the <strong>first</strong> element's destructor runs and the rest leak. Match your brackets.</p>
+  </div>
+
+  <h4>When the OS can't give you the memory</h4>
+  <ul>
+    <li>By default, if there isn't enough contiguous memory, <code>new</code> <strong>throws a <code>std::bad_alloc</code> exception</strong>, which ends the program.</li>
+    <li>You can instead ask it to return <code>nullptr</code> on failure: <code>int *p{ new(std::nothrow) int[capacity] };</code> then check <code>if (p == nullptr)</code>.</li>
+  </ul>
+
+  <!-- 8 -->
+  <h2 id="lifetime">8. Lifetime — dynamic memory outlives the function that made it</h2>
+  <p>This is the superpower pointers give you. Dynamically allocated memory stays alive until <em>either</em>:</p>
+  <ul>
+    <li>the program ends, <strong>or</strong></li>
+    <li>you explicitly <code>delete</code> / <code>delete[]</code> it.</li>
+  </ul>
+  <p>So a function can <code>new</code> an array and <code>return</code> its address; the array survives after the function exits. The classic three-function pattern from the slides:</p>
+  <pre><code><span class="c">// 1. Allocate an array and fill it with evenly-spaced values a..b</span>
+<span class="t">double</span> *allocate( <span class="t">double</span> a, <span class="t">double</span> b, std::size_t <span class="k">const</span> capacity ) {
+    assert( capacity &gt;= <span class="n">2</span> );
+    <span class="t">double</span> *array{ <span class="k">new</span> <span class="t">double</span>[capacity] };
+    <span class="t">double</span> delta{ (b - a)/(capacity - <span class="n">1.0</span>) };
+    <span class="k">for</span> ( std::size_t k{<span class="n">0</span>}; k &lt; capacity; ++k ) {
+        array[k] = a + k*delta;          <span class="c">// array[0]=a ... array[cap-1]=b</span>
+    }
+    <span class="k">return</span> array;                        <span class="c">// the address survives the return!</span>
+}</code></pre>
+  <div class="box warn">
+    <span class="box-title">Static array ≠ dynamic array</span>
+    <p>You can <code>delete[]</code> only memory that came from <code>new[]</code>. Calling <code>delete[]</code> on a <em>local</em> array crashes the program:</p>
+    <pre style="margin:8px 0 0"><code><span class="k">int</span> array[<span class="n">100</span>];     <span class="c">// local, lives on the stack</span>
+<span class="k">delete</span>[] array;    <span class="c">// CRASH — you can't delete a local array</span></code></pre>
+  </div>
+  <p>The flip side: if you lose the only pointer to <code>new[]</code> memory, you can never free it (a leak — §9).</p>
+
+  <!-- 9 -->
+  <h2 id="bugs">9. The three classic pointer bugs</h2>
+  <p>Almost every pointer disaster is one of these three. The exam loves asking you to spot or explain them (final 1249 literally asks for a code snippet demonstrating each).</p>
+
+  <h3>9a. Wild pointer — never initialized</h3>
+  <p>An <strong>uninitialized</strong> pointer holds a garbage address ("wild" because you have no idea what it points at). Using it is undefined:</p>
+  <pre><code><span class="k">void</span> f() {
+    <span class="k">int</span> *p_value;                 <span class="c">// WILD — no initial value</span>
+    std::cout &lt;&lt; p_value;          <span class="c">// prints some random address</span>
+    *p_value = <span class="n">42</span>;                <span class="c">// writes to who-knows-where → Segmentation fault</span>
+}</code></pre>
+  <p><strong>Why it's extra nasty:</strong> the value differs by platform. On Windows it might default to <code>0x0</code>; on Linux it might be a random address. Code that "works" on one machine crashes on another.</p>
+  <div class="box key">
+    <span class="box-title">Fix for wild pointers</span>
+    <p><strong>Always initialize every pointer</strong>, even if just to <code>nullptr</code>: <code>int *p_value{};</code> or <code>int *p_value{nullptr};</code>. Writing through address <code>0x0</code> is <em>guaranteed</em> to crash immediately — which is good, because an immediate crash is easy to find. A silent wrong answer is not.</p>
+  </div>
+
+  <h3>9b. Dangling pointer — points at freed memory</h3>
+  <p>A <strong>dangling</strong> pointer holds an address that <em>used</em> to be yours but has been <code>delete</code>d. The memory may still hold the old value (so your code may seem to work!), until the OS reuses those bytes for something else — then you get a corrupted value or a crash that happens only "once in a blue moon."</p>
+  <pre><code><span class="k">int</span> *p_value{ <span class="k">new</span> <span class="k">int</span>{<span class="n">42</span>} };
+<span class="k">delete</span> p_value;                 <span class="c">// memory handed back...</span>
+<span class="c">// p_value STILL holds the old address — it is now dangling</span>
+*p_value = <span class="n">91</span>;                  <span class="c">// using freed memory — undefined behaviour</span></code></pre>
+  <p>The slides show the horror case: free a <code>long</code>, allocate a <code>double</code> that reuses the same bytes, then write through the old <code>long</code> pointer — now two pointers of different types stomp on the same memory and you get <code>7.41098e-322</code>.</p>
+  <div class="box key">
+    <span class="box-title">Fix for dangling pointers</span>
+    <p><strong>Set the pointer to <code>nullptr</code> right after <code>delete</code></strong>. (Same fix as wild pointers — now any accidental use crashes loudly instead of silently corrupting data.) It gets harder when two pointers share one address; deleting one leaves the <em>other</em> dangling.</p>
+  </div>
+
+  <h3>9c. Memory leak — you lost the address</h3>
+  <p>A <strong>leak</strong> is the opposite problem: the memory is still allocated to you, but you've lost every pointer to it, so you can never use it <em>or</em> free it. (The lost phone number from §3.)</p>
+  <p>Three ways leaks happen, from the slides:</p>
+  <table>
+    <tr><th>Cause</th><th>What goes wrong</th></tr>
+    <tr><td><strong>Losing scope</strong></td><td>A function <code>new[]</code>s an array, then returns early (e.g. inside an <code>if</code> in a loop) without <code>delete[]</code>-ing it.</td></tr>
+    <tr><td><strong>Overwriting</strong></td><td>You assign a <em>new</em> address to a pointer that still held old <code>new[]</code> memory, without freeing the old one first.</td></tr>
+    <tr><td><strong>Premature allocation</strong></td><td>You allocate at the top of a function, but a branch returns before it's used or freed.</td></tr>
+  </table>
+  <pre><code><span class="c">// OVERWRITE leak — the first array is lost forever</span>
+<span class="k">int</span> *a_data{ <span class="k">new</span> <span class="k">int</span>[<span class="n">10</span>] };
+<span class="k">if</span> ( need_bigger ) {
+    a_data = <span class="k">new</span> <span class="k">int</span>[<span class="n">20</span>];     <span class="c">// BUG: old 10-element array leaked</span>
+}
+<span class="c">// FIX: delete[] a_data; FIRST, then allocate the new one</span></code></pre>
+  <p>Why leaks matter: on a desktop, short programs are fine (the OS cleans up at exit). But in an <strong>embedded system</strong> that allocates 64 bytes per hour and never frees it, the device eventually runs out of memory and becomes unusable.</p>
+  <div class="box key">
+    <span class="box-title">Three rules to avoid leaks</span>
+    <ol style="margin:4px 0 0">
+      <li><strong>Allocate only at initialization</strong> if you can.</li>
+      <li><strong>Check every pointer before it leaves scope</strong> — each one should be either returned or <code>delete</code>d-and-set-to-<code>nullptr</code>.</li>
+      <li><strong>Use the smallest scope</strong> — declare a pointer in the tightest block that needs it.</li>
+    </ol>
+    <p style="margin-top:6px">Bonus fact: calling <code>delete</code> on <code>nullptr</code> is always safe and does nothing.</p>
+  </div>
+
+  <div class="box exam">
+    <span class="box-title">Exam move: "List all the problems with this code"</span>
+    <p>Final 1239 Q5 hands you a function and asks you to list every bug. The checklist to run: (1) any pointer used before it's set (wild)? (2) any <code>new</code> without a matching <code>delete</code>/<code>delete[]</code> (leak)? (3) any pointer used after <code>delete</code> (dangling)? (4) any loop condition <code>k &lt;= n</code> that walks one past the end? (5) <code>new[]</code> freed with plain <code>delete</code>? Also watch for a second <code>new</code> overwriting the first without freeing it.</p>
+  </div>
+
+  <!-- 10 -->
+  <h2 id="grow">10. The growable-array pattern (how real dynamic lists work)</h2>
+  <p>This is the big worked example of the chapter and the idea behind <code>std::vector</code>. Problem: read numbers one at a time, but you don't know how many are coming. Solution: keep two numbers — <code>capacity</code> (how many slots) and <code>size</code> (how many used) — and when you fill up, grow.</p>
+  <ol class="steps">
+    <li>Start with a small array (say capacity 10) and <code>data_size = 0</code>.</li>
+    <li>Each new value goes at <code>data[data_size]</code>, then <code>++data_size</code>.</li>
+    <li>When <code>data_size == data_capacity</code> (full), you grow.</li>
+  </ol>
+  <p>Growing is the careful part — <strong>do not</strong> overwrite the old pointer before copying:</p>
+  <pre><code><span class="k">if</span> ( data_size == data_capacity ) {
+    std::size_t old_capacity{ data_capacity };
+    <span class="t">double</span>     *old_data{ data };          <span class="c">// 1. remember the old array</span>
+
+    data_capacity *= <span class="n">2</span>;                      <span class="c">// 2. double the capacity</span>
+    data = <span class="k">new</span> <span class="t">double</span>[data_capacity];       <span class="c">// 3. make the bigger array</span>
+
+    <span class="k">for</span> ( std::size_t k{<span class="n">0</span>}; k &lt; old_capacity; ++k ) {
+        data[k] = old_data[k];                <span class="c">// 4. copy everything over</span>
+    }
+
+    <span class="k">delete</span>[] old_data;                     <span class="c">// 5. free the old array (no leak!)</span>
+    old_data = <span class="k">nullptr</span>;
+}
+data[data_size] = x;                          <span class="c">// now there's room</span>
+++data_size;</code></pre>
+  <div class="box idea">
+    <span class="box-title">Why keep BOTH capacity and size?</span>
+    <p><code>capacity</code> = how many slots exist. <code>size</code> = how many are actually filled. You need both: <code>size</code> tells you where the next value goes and how many to print; <code>capacity</code> tells you when you've run out of room and must grow. This exact two-number idea comes back as member variables in the Chapter&nbsp;4 <code>Array</code> class.</p>
+  </div>
+
+  <!-- 11 -->
+  <h2 id="const">11. Protecting pointers with <code>const</code></h2>
+  <p>With a pointer there are <em>two</em> things that could change: the address it holds, and the value at that address. <code>const</code> lets you lock either or both. Where you put <code>const</code> decides which.</p>
+  <table>
+    <tr><th>Declaration</th><th>Read it as…</th><th>Can you change the value <code>*p_x</code>?</th><th>Can you change the address <code>p_x</code>?</th></tr>
+    <tr><td><code>int const *p_x;</code></td><td>"what's at p_x is constant"</td><td>❌ no</td><td>✅ yes</td></tr>
+    <tr><td><code>int *const p_x;</code></td><td>"the pointer p_x is constant"</td><td>✅ yes</td><td>❌ no</td></tr>
+    <tr><td><code>int const *const p_x;</code></td><td>"both are constant"</td><td>❌ no</td><td>❌ no</td></tr>
+  </table>
+  <div class="box key">
+    <span class="box-title">The reading trick</span>
+    <p>Read right-to-left from the variable name. <code>const</code> locks whatever is <em>just to its left</em> (or just to its right if nothing is to the left). "Where is the <code>const</code>? Just before the <code>*</code> → the value is locked. After the <code>*</code> → the pointer is locked."</p>
+  </div>
+  <p>One place this is <em>required</em>: to point at a <code>const</code> variable, your pointer must also promise not to change it, or the compiler refuses:</p>
+  <pre><code><span class="k">int</span> <span class="k">const</span> N{<span class="n">42</span>};
+<span class="k">int</span> *p_N{ &amp;N };          <span class="c">// ERROR: can't make a plain pointer to a const</span>
+<span class="k">int</span> <span class="k">const</span> *p_N{ &amp;N };    <span class="c">// OK: pointer promises not to change N</span></code></pre>
+
+  <!-- 12 -->
+  <h2 id="cheatsheet">12. Cheat sheet</h2>
+  <table>
+    <tr><th>You want to…</th><th>Write</th></tr>
+    <tr><td>Declare a pointer to an int</td><td><code>int *p{};</code> (always initialize!)</td></tr>
+    <tr><td>Get the address of a variable <code>x</code></td><td><code>&amp;x</code></td></tr>
+    <tr><td>Read / write the value a pointer points at</td><td><code>*p</code></td></tr>
+    <tr><td>Ask for one new object</td><td><code>p = new int{42};</code></td></tr>
+    <tr><td>Free one object</td><td><code>delete p; p = nullptr;</code></td></tr>
+    <tr><td>Ask for an array of <code>n</code></td><td><code>p = new int[n]{};</code></td></tr>
+    <tr><td>Free an array</td><td><code>delete[] p; p = nullptr;</code></td></tr>
+    <tr><td>Index an array safely for size</td><td>use <code>std::size_t</code></td></tr>
+    <tr><td>Lock the value at a pointer</td><td><code>int const *p;</code></td></tr>
+  </table>
+  <div class="box exam">
+    <span class="box-title">What Chapter 2 is really preparing you for</span>
+    <p>Pointers + <code>new</code>/<code>delete</code> are the foundation of the whole rest of the course. A Chapter&nbsp;4 class that owns an array is just this chapter wrapped in a class. A Chapter&nbsp;5 linked list is a chain of <code>new</code>'d nodes each holding a pointer to the next. If pointers are solid, those chapters are easy.</p>
+  </div>
+
+  <div class="pager">
+    <a href="index.html"><span class="dir">← Back</span> Home / overview</a>
+    <a class="nxt" href="ch3-algorithms.html"><span class="dir">Next →</span> Chapter 3 · Algorithms</a>
+  </div>
+
+  <div class="footer">ECE&nbsp;150 Study Guide · Chapter 2 of 6. Code examples reproduced from the course lecture slides for study.</div>
+
+</div>
+</body>
+</html>

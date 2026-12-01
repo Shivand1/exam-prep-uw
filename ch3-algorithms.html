@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ch 3 · Algorithms · ECE 150</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<div class="topbar"><div class="inner">
+  <a class="brand" href="index.html">ECE&nbsp;150 <span>Study Guides</span></a>
+  <a href="ch2-pointers.html">2 · Pointers</a>
+  <a href="ch3-algorithms.html">3 · Algorithms</a>
+  <a href="ch4-classes.html">4 · Classes</a>
+  <a href="ch5-linked-lists.html">5 · Linked Lists</a>
+  <a href="ch6-inheritance.html">6 · Inheritance</a>
+  <a href="practice-questions.html">Practice</a>
+</div></div>
+
+<div class="wrap">
+
+  <header class="hero">
+    <span class="section-tag">Chapter 3</span>
+    <h1>Algorithms</h1>
+    <p class="lead">A recipe for solving a problem, step by step. This chapter is about <em>searching</em> arrays, <em>sorting</em> them, and the big idea of <em>recursion</em> — a function that calls itself.</p>
+  </header>
+
+  <div class="toc">
+    <div class="toc-title">On this page</div>
+    <ul>
+      <li><a href="#what">1. What is an algorithm?</a></li>
+      <li><a href="#linear">2. Linear search</a></li>
+      <li><a href="#return">3. Good return values &amp; const</a></li>
+      <li><a href="#sorted">4. Is an array sorted?</a></li>
+      <li><a href="#binary">5. Binary search</a></li>
+      <li><a href="#selection">6. Selection sort</a></li>
+      <li><a href="#insertion">7. Insertion sort</a></li>
+      <li><a href="#recursion">8. Recursion — the big idea</a></li>
+      <li><a href="#recmath">9. Recursive math functions</a></li>
+      <li><a href="#recsolve">10. Solving problems recursively</a></li>
+      <li><a href="#merge">11. Merge &amp; merge sort</a></li>
+      <li><a href="#cheatsheet">12. Cheat sheet</a></li>
+    </ul>
+  </div>
+
+  <!-- 1 -->
+  <h2 id="what">1. What is an algorithm?</h2>
+  <p>A <strong>program</strong> is instructions that make a processor do a task. An <strong>algorithm</strong> is more specific:</p>
+  <div class="box idea">
+    <span class="box-title">Definition</span>
+    <p>An algorithm is a description of how to solve a problem through a sequence of <strong>well-defined, precise, unambiguous</strong> steps. It has clear <em>requirements</em> (what must be true for it to work) and describes the <em>form of the answer</em>.</p>
+  </div>
+  <p>You already know lots of algorithms from school: long division, finding a greatest common divisor, checking if a number is prime. In this chapter the problems are all about arrays:</p>
+  <ul>
+    <li><strong>Searching</strong> — is a value in the array? (unsorted → linear search; sorted → binary search)</li>
+    <li><strong>Checking order</strong> — is the array sorted?</li>
+    <li><strong>Sorting</strong> — rearrange into order (selection, insertion, merge sort)</li>
+    <li><strong>Recursion</strong> — an <em>algorithm design technique</em>: solve a big problem by solving smaller copies of itself.</li>
+  </ul>
+
+  <!-- 2 -->
+  <h2 id="linear">2. Linear search — check every entry in order</h2>
+  <p>The simplest search: walk through the array one entry at a time, comparing each with the value you want. Found it → stop. Reached the end → it's not there.</p>
+  <pre><code>std::size_t find( <span class="t">double</span> <span class="k">const</span> array[], std::size_t <span class="k">const</span> capacity,
+                  <span class="t">double</span> <span class="k">const</span> value ) {
+    <span class="k">for</span> ( std::size_t k{<span class="n">0</span>}; k &lt; capacity; ++k ) {
+        <span class="k">if</span> ( array[k] == value ) {
+            <span class="k">return</span> k;                 <span class="c">// found — return WHERE</span>
+        }
+    }
+    <span class="k">return</span> capacity;                  <span class="c">// not found — return the "impossible" index</span>
+}</code></pre>
+  <p>It's called <em>linear</em> because you search in a straight line, one after another. On an array of a million, it may check all million entries.</p>
+
+  <!-- 3 -->
+  <h2 id="return">3. Two design lessons hidden in that tiny function</h2>
+
+  <h4>Return something useful</h4>
+  <p>A <code>bool</code> ("yes it's there") is weak — if it's there, you'd have to search <em>again</em> to find where. Better: return the <strong>index</strong> where it was found, and a special sentinel value (<code>capacity</code>) when it's not found. <code>capacity</code> is perfect because it's never a valid index (valid indices are <code>0</code>…<code>capacity-1</code>). This is exactly how the C++ Standard Template Library works.</p>
+
+  <h4>Use <code>const</code> to protect what shouldn't change</h4>
+  <p>The search shouldn't modify the array, so mark the parameters <code>const</code>. This isn't just tidy — it catches a real bug:</p>
+  <pre><code><span class="k">if</span> ( array[k] = value ) { ... }   <span class="c">// BUG: '=' assigns, '==' compares!</span></code></pre>
+  <p>With a single <code>=</code>, you'd <em>overwrite</em> the array entry and test the result. With <code>double const array[]</code>, the compiler rejects this typo immediately.</p>
+  <div class="box exam">
+    <span class="box-title">Exam habit</span>
+    <p>When you write an array function on the exam, mark anything you only read as <code>const</code>. It signals good design (some finals award marks for it) and protects you from the <code>=</code>/<code>==</code> slip.</p>
+  </div>
+
+  <!-- 4 -->
+  <h2 id="sorted">4. Is an array sorted?</h2>
+  <p>A <strong>sorted</strong> array is one where each entry is ≥ the one before it. The neat way to check: compare each entry with its <em>next</em> neighbour. If any pair is out of order, it's not sorted.</p>
+  <pre><code>std::size_t is_sorted( <span class="t">double</span> <span class="k">const</span> array[], std::size_t <span class="k">const</span> capacity ) {
+    <span class="k">for</span> ( std::size_t k{<span class="n">0</span>}; k &lt; capacity - <span class="n">1</span>; ++k ) {
+        <span class="k">if</span> ( array[k] &gt; array[k + <span class="n">1</span>] ) {
+            <span class="k">return</span> k + <span class="n">1</span>;        <span class="c">// index of the first out-of-order entry</span>
+        }
+    }
+    <span class="k">return</span> capacity;             <span class="c">// sorted — same "all good" sentinel pattern</span>
+}</code></pre>
+  <div class="box trap">
+    <span class="box-title">Off-by-one trap: why <code>k &lt; capacity - 1</code></span>
+    <p>You compare <code>array[k]</code> with <code>array[k+1]</code>, so the last <code>k</code> you dare use is <code>capacity - 2</code> (then <code>k+1</code> is the last real entry). If you wrote <code>k &lt; capacity</code>, the final loop would read <code>array[capacity]</code> — <strong>one past the end of the array</strong>, comparing against random memory. This is a <em>semantic</em> error: the code compiles and runs, it's just wrong.</p>
+  </div>
+
+  <!-- 5 -->
+  <h2 id="binary">5. Binary search — the fast way, but only on sorted arrays</h2>
+  <p>If the array is <em>sorted</em>, you can do far better than checking every entry. This is the <strong>high-low guessing game</strong>: friend picks a number 0–99, each guess they say "higher" or "lower," and you halve the range every time.</p>
+  <div class="box analogy">
+    <span class="box-title">The phone-book / page-147 analogy</span>
+    <p>To find page 147 in a 308-page book, you don't start at page 1. You open to the middle, see you're too high or too low, and throw away half the book. Repeat. That's binary search — and it's why it's <em>blindingly</em> faster than flipping one page at a time.</p>
+  </div>
+  <p>Keep two bounds, <code>lower</code> and <code>upper</code>. Look at the middle. Too small → raise <code>lower</code>. Too big → lower <code>upper</code>. Repeat until found or the bounds cross.</p>
+  <pre><code>std::size_t binary_search( <span class="t">double</span> <span class="k">const</span> array[], std::size_t <span class="k">const</span> capacity,
+                           <span class="t">double</span> <span class="k">const</span> value ) {
+    assert( is_sorted( array, capacity ) == capacity );   <span class="c">// requirement!</span>
+
+    std::size_t lower_index{<span class="n">0</span>};
+    std::size_t upper_index{capacity - <span class="n">1</span>};
+
+    <span class="k">while</span> ( (lower_index &lt;= upper_index) &amp;&amp; (upper_index &lt; capacity) ) {
+        std::size_t average_index{ (lower_index + upper_index)/<span class="n">2</span> };
+
+        <span class="k">if</span> ( array[average_index] == value ) {
+            <span class="k">return</span> average_index;                   <span class="c">// found it</span>
+        } <span class="k">else if</span> ( array[average_index] &lt; value ) {
+            lower_index = average_index + <span class="n">1</span>;        <span class="c">// too small → search upper half</span>
+        } <span class="k">else</span> {
+            upper_index = average_index - <span class="n">1</span>;        <span class="c">// too big → search lower half</span>
+        }
+    }
+    <span class="k">return</span> capacity;                              <span class="c">// not found</span>
+}</code></pre>
+  <div class="box trap">
+    <span class="box-title">The famous size_t underflow bug (asked about on the final!)</span>
+    <p>Suppose <code>lower = upper = 0</code> and the value is smaller than <code>array[0]</code>. Then <code>upper_index = 0 - 1</code>. But <code>upper_index</code> is <code>std::size_t</code> (unsigned!) — so instead of <code>-1</code> it wraps to a <em>gigantic</em> number, and the loop reads far out of bounds → <strong>Segmentation fault</strong>.</p>
+    <p style="margin-top:6px">The fix is the second half of the loop condition: <code>&amp;&amp; (upper_index &lt; capacity)</code>. If <code>upper_index</code> wrapped around to a huge value, it's <code>≥ capacity</code>, so the loop stops. Neatly, this same fix also handles an empty array (<code>capacity == 0</code>). This is a <strong>semantic error</strong> — the binary-search <em>idea</em> is fine; the problem is unsigned arithmetic in C++.</p>
+  </div>
+  <div class="box key">
+    <span class="box-title">How fast is it? (log₂n + 1)</span>
+    <p>Each step throws away half the array. For capacity 127 you inspect at most 7; for one million, at most ~20. In general, binary search inspects no more than <strong>log₂(n) + 1</strong> entries, versus up to <strong>n</strong> for linear search. The trade-off: the array must already be sorted.</p>
+  </div>
+
+  <!-- 6 -->
+  <h2 id="selection">6. Selection sort — grab the biggest, put it at the end</h2>
+  <p>Put unsorted values in order by repeatedly <em>selecting</em> the largest remaining value and moving it to the back.</p>
+  <ol class="steps">
+    <li>Find the largest of the first <code>N</code> entries; swap it into the last slot.</li>
+    <li>Find the largest of the first <code>N-1</code>; swap it into the second-last slot.</li>
+    <li>…continue until only one entry remains to place.</li>
+  </ol>
+  <p>Clean version using two helper functions — <code>std::swap</code> and a <code>find_max</code>:</p>
+  <pre><code><span class="k">void</span> selection_sort( <span class="t">double</span> array[], std::size_t capacity ) {
+    <span class="k">for</span> ( std::size_t k{capacity - <span class="n">1</span>}; k &gt; <span class="n">0</span>; --k ) {
+        std::size_t max_index{ find_max( array, k ) };   <span class="c">// largest in 0..k-1</span>
+        <span class="k">if</span> ( array[max_index] &gt; array[k] ) {              <span class="c">// only swap if needed</span>
+            std::swap( array[max_index], array[k] );
+        }
+    }
+    assert( is_sorted( array, capacity ) == capacity );
+}</code></pre>
+  <div class="box idea">
+    <span class="box-title">Two lessons the slides highlight</span>
+    <p><strong>(1) Write helper functions.</strong> <code>swap</code> and <code>find_max</code> make the sort readable and reusable. <code>std::swap</code> already exists (include <code>&lt;utility&gt;</code>). <strong>(2) The "only swap if needed" tweak</strong> means an already-sorted array gets <em>zero</em> swaps. Selection sort's one real strength: it makes the <em>fewest possible writes</em> to the array.</p>
+  </div>
+  <p>Work done: roughly <code>(n-1) + (n-2) + … + 1 = n(n-1)/2</code> comparisons, and it does the <em>same</em> amount of work no matter what the input looks like.</p>
+
+  <!-- 7 -->
+  <h2 id="insertion">7. Insertion sort — like sorting a hand of cards</h2>
+  <p>This is how most people sort playing cards: take the next card and slide it back into its correct place among the cards already sorted. Build on a helper, <code>insert</code>, that assumes everything <em>except</em> the last entry is already sorted and tucks the last entry into place:</p>
+  <pre><code><span class="k">void</span> insert( <span class="t">double</span> array[], std::size_t capacity ) {
+    assert( is_sorted( array, capacity - <span class="n">1</span> ) == (capacity - <span class="n">1</span>) );
+    <span class="t">double</span> value{ array[capacity - <span class="n">1</span>] };   <span class="c">// the entry to place</span>
+    std::size_t k{};
+    <span class="k">for</span> ( k = capacity - <span class="n">1</span>; (k &gt; <span class="n">0</span>) &amp;&amp; (array[k - <span class="n">1</span>] &gt; value); --k ) {
+        array[k] = array[k - <span class="n">1</span>];          <span class="c">// shuffle bigger entries right</span>
+    }
+    array[k] = value;                        <span class="c">// drop value into the gap</span>
+}
+
+<span class="k">void</span> insertion_sort( <span class="t">double</span> array[], std::size_t capacity ) {
+    <span class="k">for</span> ( std::size_t k{<span class="n">2</span>}; k &lt;= capacity; ++k ) {
+        insert( array, k );                  <span class="c">// grow the sorted region by one each time</span>
+    }
+}</code></pre>
+  <div class="box trap">
+    <span class="box-title">Why the <code>(k &gt; 0) &amp;&amp;</code> matters — short-circuit evaluation</span>
+    <p>If the new value is smaller than everything, the loop would try <code>array[k-1]</code> when <code>k == 0</code> — i.e. <code>array[-1]</code>, out of bounds → crash. The guard <code>(k &gt; 0)</code> comes <em>first</em>, and C++ uses <strong>short-circuit evaluation</strong>: if <code>k &gt; 0</code> is false, the <code>array[k-1] &gt; value</code> part is <em>never even checked</em>. Order matters — put the safety test first.</p>
+  </div>
+  <div class="box key">
+    <span class="box-title">Testing lesson</span>
+    <p>Checking "is it sorted?" is <em>not enough</em> — a buggy sort that turns everything into the smallest value is "sorted" too! A real test compares the result against the <em>known correct</em> sorted array.</p>
+  </div>
+
+  <!-- 8 -->
+  <h2 id="recursion">8. Recursion — a function that calls itself</h2>
+  <p>Recursion is an <strong>algorithm design technique</strong>: solve a big problem by breaking it into <em>smaller copies of the same problem</em>, solving those the same way, and combining the answers.</p>
+  <div class="box key">
+    <span class="box-title">Every recursion has two parts</span>
+    <ul style="margin:4px 0 0">
+      <li><strong>Base case(s):</strong> problems so small you solve them instantly, no further calls. This is what <em>stops</em> the recursion.</li>
+      <li><strong>Recursive case:</strong> break the problem into smaller version(s), call yourself on them, combine.</li>
+    </ul>
+    <p style="margin-top:6px">Miss the base case and the function calls itself forever (until it crashes).</p>
+  </div>
+  <p>The general shape:</p>
+  <pre><code>return_type recursive_name( parameters… ) {
+    <span class="k">if</span> ( this_is_a_trivial_case ) {
+        <span class="k">return</span> answer;                      <span class="c">// BASE CASE</span>
+    } <span class="k">else</span> {
+        <span class="c">// break into simpler sub-problem(s)</span>
+        <span class="c">// call recursive_name(...) on them</span>
+        <span class="c">// combine their answers</span>
+    }
+}</code></pre>
+  <div class="box analogy">
+    <span class="box-title">Three everyday recursions from the slides</span>
+    <ul style="margin:4px 0 0">
+      <li><strong>CEO counting party attendees:</strong> each manager asks the managers below them "how many of your people are coming?" and adds it up. The base case is a manager with only workers (no managers) under them.</li>
+      <li><strong>Finding a file:</strong> search this folder; if not here, search each sub-folder <em>the same way</em>. Base case: a folder with no sub-folders.</li>
+      <li><strong>Descendant of Genghis Khan:</strong> you are, if you're him, or if your father is. Base case: born before 1155 CE → no.</li>
+    </ul>
+  </div>
+
+  <!-- 9 -->
+  <h2 id="recmath">9. Recursive mathematical functions</h2>
+  <p>Many formulas are <em>defined</em> recursively, so they translate almost word-for-word into code.</p>
+
+  <h4>Factorial</h4>
+  <p>n! = n × (n−1)!, with 1! = 1 as the base case.</p>
+  <pre><code><span class="t">unsigned</span> <span class="k">int</span> factorial( <span class="t">unsigned</span> <span class="k">int</span> n ) {
+    <span class="k">if</span> ( n &lt;= <span class="n">1</span> ) { <span class="k">return</span> <span class="n">1</span>; }        <span class="c">// base case</span>
+    <span class="k">return</span> n * factorial( n - <span class="n">1</span> );      <span class="c">// recursive case</span>
+}</code></pre>
+
+  <h4>Binomial coefficient ("n choose k")</h4>
+  <pre><code><span class="t">unsigned</span> <span class="k">int</span> binomial( <span class="t">unsigned</span> <span class="k">int</span> n, <span class="t">unsigned</span> <span class="k">int</span> k ) {
+    <span class="k">if</span> ( k &gt; n ) { <span class="k">return</span> <span class="n">0</span>; }
+    <span class="k">else if</span> ( (k == <span class="n">0</span>) || (k == n) ) { <span class="k">return</span> <span class="n">1</span>; }   <span class="c">// base cases</span>
+    <span class="k">return</span> binomial( n - <span class="n">1</span>, k ) + binomial( n - <span class="n">1</span>, k - <span class="n">1</span> );
+}</code></pre>
+
+  <h4>Fibonacci — a cautionary tale</h4>
+  <p>F(n) = F(n−1) + F(n−2), with F(0)=0, F(1)=1. The direct recursion is beautiful but <strong>horribly slow</strong> because it re-computes the same values over and over:</p>
+  <table>
+    <tr><th>Computing F(0)…F(47)</th><th>Time</th></tr>
+    <tr><td>Recursive version</td><td><strong>109 seconds</strong></td></tr>
+    <tr><td>Iterative version (a loop)</td><td><strong>0.015 seconds</strong></td></tr>
+  </table>
+  <pre><code><span class="c">// ITERATIVE Fibonacci — thousands of times faster</span>
+<span class="t">unsigned</span> <span class="k">int</span> fibonacci( <span class="t">unsigned</span> <span class="k">int</span> n ) {
+    <span class="t">unsigned</span> <span class="k">int</span> values[<span class="n">2</span>]{<span class="n">0</span>, <span class="n">1</span>};
+    <span class="k">for</span> ( <span class="t">unsigned</span> <span class="k">int</span> k{<span class="n">2</span>}; k &lt;= n; ++k ) {
+        values[k%<span class="n">2</span>] = values[<span class="n">0</span>] + values[<span class="n">1</span>];
+    }
+    <span class="k">return</span> values[n%<span class="n">2</span>];
+}</code></pre>
+  <div class="box exam">
+    <span class="box-title">Classic exam combo: recursive + non-recursive</span>
+    <p>The final loves "write this recursive formula, then figure out a direct formula / loop and implement it without recursion." Fibonacci and the "F(n)=F(n−1)+2F(n−2)" style questions are exactly this. Lesson: a clean recursive definition is <em>not</em> always an efficient program.</p>
+  </div>
+
+  <h4>Integer powers — two different recursions for the same thing</h4>
+  <pre><code><span class="c">// Slow: xⁿ = x · xⁿ⁻¹  (n multiplications)</span>
+<span class="c">// Fast: xⁿ = (xⁿ′²)²  when n is even  (about log₂n multiplications)</span>
+<span class="t">double</span> power( <span class="t">double</span> x, <span class="k">int</span> n ) {
+    <span class="k">if</span> ( n == <span class="n">0</span> ) { <span class="k">return</span> <span class="n">1.0</span>; }
+    <span class="k">else if</span> ( n &lt; <span class="n">0</span> ) { <span class="k">return</span> <span class="n">1.0</span>/power( x, -n ); }
+    <span class="k">else if</span> ( (n%<span class="n">2</span>) == <span class="n">0</span> ) {
+        <span class="t">double</span> result{ power( x, n/<span class="n">2</span> ) };
+        <span class="k">return</span> result*result;            <span class="c">// reuse — don't call power twice!</span>
+    } <span class="k">else</span> {
+        <span class="t">double</span> result{ power( x, n/<span class="n">2</span> ) };
+        <span class="k">return</span> x*result*result;
+    }
+}</code></pre>
+  <p>Lesson: there's often more than one recursive definition, and some are much faster. Storing the result in a variable and reusing it beats calling <code>power(x, n/2)</code> twice.</p>
+
+  <!-- 10 -->
+  <h2 id="recsolve">10. Solving problems recursively</h2>
+
+  <h4>Sorts, recursively</h4>
+  <p>Selection and insertion sort are naturally recursive: sort fewer entries, then handle the last one.</p>
+  <pre><code><span class="k">void</span> selection_sort( <span class="t">double</span> array[], std::size_t capacity ) {
+    <span class="k">if</span> ( capacity &lt;= <span class="n">1</span> ) { <span class="k">return</span>; }                 <span class="c">// base case</span>
+    std::size_t max_index{ find_max( array, capacity - <span class="n">1</span> ) };
+    <span class="k">if</span> ( array[max_index] &gt; array[capacity - <span class="n">1</span>] )
+        std::swap( array[max_index], array[capacity - <span class="n">1</span>] );
+    selection_sort( array, capacity - <span class="n">1</span> );             <span class="c">// sort the rest</span>
+}</code></pre>
+
+  <h4>Print a number in binary (and the negative-number gotcha)</h4>
+  <p>To print 13 in binary: print 13/2 in binary first, then print the last bit <code>13%2</code>. Base case: a single bit.</p>
+  <pre><code><span class="k">void</span> print_binary( <span class="k">int</span> <span class="k">const</span> n ) {
+    <span class="k">if</span> ( n &lt; <span class="n">0</span> ) {                       <span class="c">// handle negatives: print '-' then the positive</span>
+        std::cout &lt;&lt; <span class="s">"-"</span>;
+        print_binary( -n );
+    } <span class="k">else if</span> ( (n == <span class="n">0</span>) || (n == <span class="n">1</span>) ) {  <span class="c">// base case</span>
+        std::cout &lt;&lt; n;
+    } <span class="k">else</span> {
+        print_binary( n/<span class="n">2</span> );              <span class="c">// higher bits first</span>
+        std::cout &lt;&lt; (n%<span class="n">2</span>);               <span class="c">// then the last bit</span>
+    }
+}</code></pre>
+  <div class="box trap">
+    <span class="box-title">Why the naive version broke on negatives</span>
+    <p>The first attempt used base case <code>n &lt;= 1</code>, which is <em>also true for negative numbers</em>, so <code>-5</code> printed as just "−5" and recursion on negatives produced garbage like <code>0-1-10</code> (because in C++, for negative <code>n</code>, <code>n%2</code> can be <code>-1</code>). The fix: a separate branch for <code>n &lt; 0</code>, and a precise base case of exactly <code>0</code> or <code>1</code>.</p>
+  </div>
+
+  <h4>Recursive binary search (with pointer arithmetic)</h4>
+  <p>To search the <em>upper half</em>, you pass a shifted starting address and a smaller capacity. <code>array + middle + 1</code> is the address of the entry at index <code>middle+1</code> — the same as <code>&amp;array[middle+1]</code>. You then add <code>middle + 1</code> back to the returned index so it refers to the original array.</p>
+  <pre><code><span class="c">// search the upper half:</span>
+<span class="k">return</span> binary_search( array + middle_index + <span class="n">1</span>,
+                      capacity - middle_index - <span class="n">1</span>,
+                      value ) + middle_index + <span class="n">1</span>;</code></pre>
+
+  <h4>Print all subsets (and the "jumpers" problem)</h4>
+  <p>To list every subset of {1,2,…,n}: for each element, recurse once <em>including</em> it and once <em>excluding</em> it. A <code>bool membership[]</code> array tracks which are in. At the deepest level (every element decided), print. This same "try true, try false" pattern solves the circuit-board <strong>jumper pins</strong> problem — each <code>?</code> pin is tried as 0 and as 1.</p>
+
+  <!-- 11 -->
+  <h2 id="merge">11. Merge &amp; merge sort</h2>
+  <p><strong>Merging</strong> takes two already-sorted runs and interleaves them into one sorted run — like combining two sorted piles of cards by repeatedly taking the smaller top card. <strong>Merge sort</strong> uses merging recursively:</p>
+  <ol class="steps">
+    <li>If the array has 0 or 1 entries, it's already sorted (base case).</li>
+    <li>Split it in half.</li>
+    <li>Merge-sort each half (recursively).</li>
+    <li>Merge the two sorted halves together.</li>
+  </ol>
+  <pre><code><span class="k">void</span> merge_sort( <span class="t">double</span> array[], std::size_t capacity ) {
+    <span class="k">if</span> ( capacity &lt;= <span class="n">1</span> ) { <span class="k">return</span>; }
+    std::size_t capacity_1{ capacity/<span class="n">2</span> };
+    std::size_t capacity_2{ capacity - capacity_1 };
+    merge_sort( array, capacity_1 );                 <span class="c">// left half</span>
+    merge_sort( array + capacity_1, capacity_2 );    <span class="c">// right half</span>
+    merge( array, capacity_1, capacity_2 );          <span class="c">// combine</span>
+}</code></pre>
+  <p>(The slides note the <em>inner</em> workings of <code>merge</code> are beyond this course — but you should know <em>what</em> merge and merge sort do.)</p>
+
+  <!-- 12 -->
+  <h2 id="cheatsheet">12. Cheat sheet</h2>
+  <table>
+    <tr><th>Algorithm</th><th>Needs sorted?</th><th>Idea in one line</th><th>Speed</th></tr>
+    <tr><td>Linear search</td><td>No</td><td>Check every entry in order.</td><td>up to n</td></tr>
+    <tr><td>Binary search</td><td><strong>Yes</strong></td><td>Halve the range each step.</td><td>log₂n + 1</td></tr>
+    <tr><td>Selection sort</td><td>—</td><td>Repeatedly move the largest to the end.</td><td>n²-ish, fewest writes</td></tr>
+    <tr><td>Insertion sort</td><td>—</td><td>Slide each new entry into the sorted part.</td><td>n²-ish</td></tr>
+    <tr><td>Merge sort</td><td>—</td><td>Split, sort halves, merge.</td><td>fast (n log n)</td></tr>
+  </table>
+  <div class="box key">
+    <span class="box-title">Recursion survival kit</span>
+    <ol style="margin:4px 0 0">
+      <li>Write the <strong>base case</strong> first — what stops it?</li>
+      <li>Make sure each recursive call is <strong>strictly smaller</strong> so you reach the base case.</li>
+      <li>Store a recursive result in a variable and <strong>reuse it</strong> rather than calling twice.</li>
+      <li>Remember: recursive ≠ efficient (Fibonacci!).</li>
+    </ol>
+  </div>
+
+  <div class="pager">
+    <a href="ch2-pointers.html"><span class="dir">← Previous</span> Chapter 2 · Pointers</a>
+    <a class="nxt" href="ch4-classes.html"><span class="dir">Next →</span> Chapter 4 · Classes</a>
+  </div>
+
+  <div class="footer">ECE&nbsp;150 Study Guide · Chapter 3 of 6. Code examples reproduced from the course lecture slides for study.</div>
+
+</div>
+</body>
+</html>

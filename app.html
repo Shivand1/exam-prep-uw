@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exam Prep · ECE 150 · ECE 105 · MATH 115 · MATH 117</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="app">
+
+  <!-- ================= SIDEBAR ================= -->
+  <aside class="sidebar">
+    <div class="brand">Exam <span class="ghost">Prep</span> 👻</div>
+    <div class="tagline">ECE&nbsp;150 · ECE&nbsp;105 · MATH&nbsp;115 · MATH&nbsp;117</div>
+
+    <div class="courses" id="courseList"><!-- course buttons injected --></div>
+
+    <div class="nav-sec-title">Mode</div>
+    <div class="modes">
+      <button class="mode-btn" data-mode="study">Study</button>
+      <button class="mode-btn" data-mode="practice">Practice</button>
+      <button class="mode-btn" data-mode="tutor">AI Tutor</button>
+    </div>
+
+    <div id="unitNav">
+      <div class="nav-sec-title">Units</div>
+      <div class="units" id="unitList"><!-- unit links injected --></div>
+    </div>
+  </aside>
+
+  <!-- ================= MAIN ================= -->
+  <main class="main" id="main"><!-- views injected --></main>
+
+</div>
+
+<script>
+// =====================================================================
+//  Exam Prep — single-page study app
+// =====================================================================
+const COURSES = ["ece150","ece105","math115","math117"];
+const COLORS  = {ece150:"var(--c-ece150)",ece105:"var(--c-ece105)",math115:"var(--c-math115)",math117:"var(--c-math117)"};
+const HEX     = {ece150:"#6ea8fe",ece105:"#ff8a5b",math115:"#9b8cff",math117:"#48c78e"};
+
+const state = {
+  data:{},            // courseId -> content json
+  course:"ece150",    // active course (study mode)
+  mode:"study",       // study | practice | tutor
+  unit:null,          // active unit id (study mode)
+  guideMode:"guide",  // guide | deep
+  // practice
+  pick:{courses:new Set(), units:{}},   // units: courseId -> Set(unitId)
+  diff:new Set(["easy","medium","hard"]),
+  quiz:[], quizIdx:0, revealed:false,
+};
+
+const $ = s => document.querySelector(s);
+const main = $("#main");
+
+// ---------- boot ----------
+async function boot(){
+  await Promise.all(COURSES.map(async id=>{
+    try{ const r = await fetch(`data/${id}.json`); state.data[id] = await r.json(); }
+    catch(e){ console.error("failed to load",id,e); }
+  }));
+  renderCourseButtons();
+  renderModeButtons();
+  // default: study, first course, first unit
+  state.course = COURSES.find(c=>state.data[c]) || "ece150";
+  state.unit = state.data[state.course].units[0].id;
+  setMode("study");
+}
+
+// ---------- sidebar: courses ----------
+function renderCourseButtons(){
+  const wrap = $("#courseList"); wrap.innerHTML="";
+  COURSES.forEach(id=>{
+    const d = state.data[id]; if(!d) return;
+    const b = document.createElement("button");
+    b.className="course-btn"+(id===state.course?" active":"");
+    b.style.setProperty("--active-color",HEX[id]);
+    b.innerHTML = `<span class="dot" style="background:${HEX[id]}"></span>
+      <span><span class="code">${d.name}</span><span class="sub">${d.title}</span></span>`;
+    b.onclick=()=>{ state.course=id; state.unit=d.units[0].id;
+      if(state.mode!=="study") setMode("study"); else { renderCourseButtons(); renderUnitList(); renderStudy(); } };
+    wrap.appendChild(b);
+  });
+}
+
+function renderModeButtons(){
+  document.querySelectorAll(".mode-btn").forEach(b=>{
+    b.classList.toggle("active", b.dataset.mode===state.mode);
+    b.onclick=()=>setMode(b.dataset.mode);
+  });
+}
+
+function setMode(m){
+  state.mode=m;
+  renderModeButtons();
+  $("#unitNav").style.display = (m==="study")?"block":"none";
+  if(m==="study"){ renderCourseButtons(); renderUnitList(); renderStudy(); }
+  else if(m==="practice"){ renderPracticeSetup(); }
+  else if(m==="tutor"){ renderTutor(); }
+}
+
+// ---------- sidebar: units ----------
+function renderUnitList(){
+  const wrap=$("#unitList"); wrap.innerHTML="";
+  state.data[state.course].units.forEach(u=>{
+    const a=document.createElement("a");
+    a.className="unit-link"+(u.id===state.unit?" active":"");
+    a.textContent=u.title;
+    a.onclick=()=>{ state.unit=u.id; renderUnitList(); renderStudy(); window.scrollTo(0,0); };
+    wrap.appendChild(a);
+  });
+}
+
+// =====================================================================
+//  STUDY VIEW
+// =====================================================================
+function renderStudy(){
+  const d=state.data[state.course];
+  const u=d.units.find(x=>x.id===state.unit)||d.units[0];
+  const html = (state.guideMode==="guide"? u.guide_html : u.deep_html) || "<p>(No content.)</p>";
+  main.innerHTML = `
+    <div class="topline">
+      <span class="course-pill" style="background:${HEX[state.course]}">${d.name}</span>
+      <span class="small">${d.title} · ${d.author||""}</span>
+    </div>
+    <h1 class="page-title">${u.title}</h1>
+    <div class="byline">${u.summary||""}</div>
+    <div class="toggle-row">
+      <button class="toggle ${state.guideMode==="guide"?"active":""}" id="tg-guide">📋 Study Guide</button>
+      <button class="toggle ${state.guideMode==="deep"?"active":""}" id="tg-deep">📖 In-Depth</button>
+    </div>
+    <div class="content">${html}</div>
+  `;
+  $("#tg-guide").onclick=()=>{state.guideMode="guide";renderStudy();};
+  $("#tg-deep").onclick =()=>{state.guideMode="deep"; renderStudy();};
+}
+
+// =====================================================================
+//  PRACTICE VIEW
+// =====================================================================
+function countQuestions(){
+  // count questions matching current picks + difficulty
+  let n=0;
+  for(const cid of state.pick.courses){
+    const picked = state.pick.units[cid];
+    for(const q of state.data[cid].questions){
+      if(picked && picked.size && !picked.has(q.unit)) continue;
+      if(!state.diff.has(q.difficulty)) continue;
+      n++;
+    }
+  }
+  return n;
+}
+
+function renderPracticeSetup(){
+  // default: all courses picked, all units
+  if(state.pick.courses.size===0){
+    COURSES.forEach(c=>{ if(state.data[c]){ state.pick.courses.add(c); state.pick.units[c]=new Set(); }});
+  }
+  let courseChips="";
+  COURSES.forEach(c=>{
+    const d=state.data[c]; if(!d) return;
+    const on=state.pick.courses.has(c);
+    courseChips+=`<span class="chip ${on?"on":""}" data-course="${c}">
+      <span class="dot" style="width:9px;height:9px;border-radius:50%;background:${HEX[c]}"></span>
+      ${d.name} <span class="cnt">${d.questions.length}</span></span>`;
+  });
+
+  // unit chips for each picked course
+  let unitBlocks="";
+  for(const c of state.pick.courses){
+    const d=state.data[c];
+    const picked=state.pick.units[c]||new Set();
+    let chips="";
+    d.units.forEach(u=>{
+      const qn=d.questions.filter(q=>q.unit===u.id).length;
+      const on = picked.size===0 || picked.has(u.id);
+      chips+=`<span class="chip ${picked.has(u.id)?"on":""}" data-course="${c}" data-unit="${u.id}">${u.title} <span class="cnt">${qn}</span></span>`;
+    });
+    unitBlocks+=`<div class="field"><label>${d.name} units <span class="small">(none selected = all)</span></label><div class="chips">${chips}</div></div>`;
+  }
+
+  const diffSeg = ["easy","medium","hard"].map(x=>
+    `<button class="${state.diff.has(x)?"on":""}" data-diff="${x}">${x}</button>`).join("");
+
+  main.innerHTML=`
+    <h1 class="page-title">Practice</h1>
+    <div class="byline">Pick courses, units, and difficulty. Questions are drawn at random. ${totalQ()} questions available in total.</div>
+    <div class="practice-setup">
+      <div class="field"><label>Courses</label><div class="chips" id="courseChips">${courseChips}</div></div>
+      <div id="unitChips">${unitBlocks}</div>
+      <div class="field"><label>Difficulty</label><div class="seg" id="diffSeg">${diffSeg}</div></div>
+      <div class="row">
+        <label class="small">Number of questions:
+          <select id="qcount" style="background:var(--panel-2);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:6px 10px;margin-left:6px">
+            <option>10</option><option selected>15</option><option>20</option><option>30</option><option>50</option>
+          </select></label>
+        <span class="small" id="matchCount"></span>
+      </div>
+      <div class="row" style="margin-top:16px">
+        <button class="btn-primary" id="startQuiz">Start practice →</button>
+      </div>
+    </div>`;
+
+  // wire course chips
+  $("#courseChips").querySelectorAll(".chip").forEach(ch=>{
+    ch.onclick=()=>{
+      const c=ch.dataset.course;
+      if(state.pick.courses.has(c)) state.pick.courses.delete(c);
+      else { state.pick.courses.add(c); if(!state.pick.units[c]) state.pick.units[c]=new Set(); }
+      renderPracticeSetup();
+    };
+  });
+  // wire unit chips
+  $("#unitChips").querySelectorAll(".chip").forEach(ch=>{
+    ch.onclick=()=>{
+      const c=ch.dataset.course,u=ch.dataset.unit;
+      const s=state.pick.units[c];
+      if(s.has(u)) s.delete(u); else s.add(u);
+      renderPracticeSetup();
+    };
+  });
+  // wire difficulty
+  $("#diffSeg").querySelectorAll("button").forEach(b=>{
+    b.onclick=()=>{
+      const x=b.dataset.diff;
+      if(state.diff.has(x)&&state.diff.size>1) state.diff.delete(x); else state.diff.add(x);
+      renderPracticeSetup();
+    };
+  });
+  $("#matchCount").textContent = `${countQuestions()} match your selection`;
+  $("#startQuiz").onclick=startQuiz;
+}
+function totalQ(){ return COURSES.reduce((n,c)=>n+(state.data[c]?state.data[c].questions.length:0),0); }
+
+function startQuiz(){
+  const pool=[];
+  for(const cid of state.pick.courses){
+    const picked=state.pick.units[cid];
+    for(const q of state.data[cid].questions){
+      if(picked && picked.size && !picked.has(q.unit)) continue;
+      if(!state.diff.has(q.difficulty)) continue;
+      pool.push({...q, _course:cid});
+    }
+  }
+  if(pool.length===0){ alert("No questions match. Pick more courses/units/difficulty."); return; }
+  // shuffle (Fisher-Yates)
+  for(let i=pool.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [pool[i],pool[j]]=[pool[j],pool[i]]; }
+  const want=parseInt($("#qcount").value,10);
+  state.quiz=pool.slice(0,Math.min(want,pool.length));
+  state.quizIdx=0; state.revealed=false;
+  renderQuiz();
+}
+
+function renderQuiz(){
+  const q=state.quiz[state.quizIdx];
+  const d=state.data[q._course];
+  const unit=d.units.find(u=>u.id===q.unit);
+  const pct=Math.round(((state.quizIdx)/state.quiz.length)*100);
+  main.innerHTML=`
+    <div class="topline">
+      <span class="course-pill" style="background:${HEX[q._course]}">${d.name}</span>
+      <span class="small">${unit?unit.title:""}</span>
+      <button class="btn-ghost" id="exitQuiz" style="margin-left:auto">✕ Exit</button>
+    </div>
+    <div class="counter">Question ${state.quizIdx+1} of ${state.quiz.length}</div>
+    <div class="progress-wrap"><div class="progress-bar" style="width:${pct}%"></div></div>
+    <div class="qcard">
+      <div class="qhead">
+        <span class="tag ${q.difficulty}">${q.difficulty}</span>
+        <span class="tag src">${q.type||"question"}</span>
+      </div>
+      <div class="content qbody">${q.q_html}</div>
+      <div class="answer ${state.revealed?"":"hidden"}" id="ansBox">
+        <div class="content">${q.a_html}</div>
+      </div>
+    </div>
+    <div class="row">
+      <button class="btn-ghost" id="prevQ" ${state.quizIdx===0?"disabled style=opacity:.4":""}>← Prev</button>
+      <button class="btn-primary" id="revealBtn">${state.revealed?"Hide solution":"Show solution"}</button>
+      <button class="btn-ghost" id="nextQ">${state.quizIdx===state.quiz.length-1?"Finish ✓":"Next →"}</button>
+    </div>`;
+  $("#exitQuiz").onclick=()=>setMode("practice");
+  $("#revealBtn").onclick=()=>{ state.revealed=!state.revealed; renderQuiz(); };
+  $("#prevQ").onclick=()=>{ if(state.quizIdx>0){state.quizIdx--;state.revealed=false;renderQuiz();window.scrollTo(0,0);} };
+  $("#nextQ").onclick=()=>{
+    if(state.quizIdx<state.quiz.length-1){ state.quizIdx++; state.revealed=false; renderQuiz(); window.scrollTo(0,0); }
+    else renderQuizDone();
+  };
+}
+
+function renderQuizDone(){
+  main.innerHTML=`
+    <div class="empty">
+      <div class="big">🎉</div>
+      <h1 class="page-title">Set complete</h1>
+      <p>You went through ${state.quiz.length} questions.</p>
+      <div class="row" style="justify-content:center;margin-top:18px">
+        <button class="btn-primary" id="again">New practice set</button>
+      </div>
+    </div>`;
+  $("#again").onclick=()=>setMode("practice");
+}
+
+// =====================================================================
+//  AI TUTOR VIEW  (bring-your-own-key)
+// =====================================================================
+const tutorHist = [];  // {role, content}
+function renderTutor(){
+  const key = localStorage.getItem("examprep_key")||"";
+  const prov = localStorage.getItem("examprep_provider")||"openai";
+  const model= localStorage.getItem("examprep_model")|| (prov==="openai"?"gpt-4o-mini":"claude-3-5-haiku-20241022");
+  main.innerHTML=`
+    <h1 class="page-title">AI Tutor</h1>
+    <div class="byline">Ask anything about your four courses. Answers come from a language model using <em>your own</em> API key, stored only in this browser.</div>
+    <details class="settings-box" ${key?"":"open"}>
+      <summary style="cursor:pointer;font-weight:700">⚙️ API settings ${key?"(key saved ✓)":"(needed to chat)"}</summary>
+      <div style="margin-top:12px">
+        <label>Provider
+          <select id="prov"><option value="openai" ${prov==="openai"?"selected":""}>OpenAI</option>
+          <option value="anthropic" ${prov==="anthropic"?"selected":""}>Anthropic (Claude)</option></select></label>
+        <div style="height:10px"></div>
+        <label>Model <input id="model" value="${model}"></label>
+        <div style="height:10px"></div>
+        <label>API key <input id="key" type="password" placeholder="sk-..." value="${key}"></label>
+        <div style="height:10px"></div>
+        <button class="btn-ghost" id="saveKey">Save</button>
+        <span class="small" id="saveMsg"></span>
+        <p class="small" style="margin-top:10px">Your key is saved with <span class="kbd">localStorage</span> on this device only and is sent directly to the provider you choose — never to us. Get a key from the provider's dashboard.</p>
+      </div>
+    </details>
+    <div class="chat-wrap">
+      <div class="chat-log" id="chatLog">
+        <div class="msg sys">Hi! I'm your study tutor for ECE 150, ECE 105, MATH 115 and MATH 117. Ask me to explain a concept, check your working, or make a practice question.</div>
+      </div>
+      <div class="chat-input">
+        <textarea id="chatBox" rows="1" placeholder="Ask a question… (Shift+Enter for newline)"></textarea>
+        <button class="btn-primary" id="sendBtn">Send</button>
+      </div>
+    </div>`;
+  // re-render existing history
+  tutorHist.forEach(m=>appendMsg(m.role==="user"?"user":"bot", m.content, false));
+  $("#saveKey").onclick=()=>{
+    localStorage.setItem("examprep_key",$("#key").value.trim());
+    localStorage.setItem("examprep_provider",$("#prov").value);
+    localStorage.setItem("examprep_model",$("#model").value.trim());
+    $("#saveMsg").textContent=" saved ✓";
+  };
+  const box=$("#chatBox");
+  box.addEventListener("input",()=>{box.style.height="auto";box.style.height=Math.min(box.scrollHeight,160)+"px";});
+  box.addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendChat();} });
+  $("#sendBtn").onclick=sendChat;
+}
+
+function appendMsg(role,text,scroll=true){
+  const log=$("#chatLog"); if(!log) return;
+  const div=document.createElement("div");
+  div.className="msg "+role;
+  // light markdown-ish: code ticks + newlines
+  div.innerHTML = escapeHtml(text).replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\n/g,"<br>");
+  log.appendChild(div);
+  if(scroll) log.scrollTop=log.scrollHeight;
+  return div;
+}
+function escapeHtml(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+
+async function sendChat(){
+  const box=$("#chatBox"); const text=box.value.trim(); if(!text) return;
+  const key=localStorage.getItem("examprep_key");
+  if(!key){ appendMsg("sys","Add your API key in ⚙️ API settings above to chat."); return; }
+  box.value=""; box.style.height="auto";
+  appendMsg("user",text);
+  tutorHist.push({role:"user",content:text});
+  const thinking=appendMsg("bot","…thinking…");
+  try{
+    const reply=await callLLM(key);
+    thinking.remove();
+    appendMsg("bot",reply);
+    tutorHist.push({role:"assistant",content:reply});
+  }catch(err){
+    thinking.remove();
+    appendMsg("sys","Error: "+err.message);
+  }
+}
+
+async function callLLM(key){
+  const prov=localStorage.getItem("examprep_provider")||"openai";
+  const model=localStorage.getItem("examprep_model")||"gpt-4o-mini";
+  const sys="You are a patient university tutor for four first-year engineering courses: "
+    +"ECE 150 (C++ programming), ECE 105 (classical mechanics physics), MATH 115 (linear algebra), "
+    +"and MATH 117 (calculus I). Explain clearly and show steps. Use plain readable math notation "
+    +"(x^2, sqrt, integral, theta), not LaTeX. Keep answers focused.";
+  if(prov==="anthropic"){
+    const r=await fetch("https://api.anthropic.com/v1/messages",{
+      method:"POST",
+      headers:{"content-type":"application/json","x-api-key":key,
+               "anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
+      body:JSON.stringify({model,max_tokens:1024,system:sys,
+        messages:tutorHist.map(m=>({role:m.role==="assistant"?"assistant":"user",content:m.content}))})
+    });
+    if(!r.ok) throw new Error((await r.json()).error?.message||r.status);
+    const j=await r.json(); return j.content.map(c=>c.text).join("");
+  } else {
+    const r=await fetch("https://api.openai.com/v1/chat/completions",{
+      method:"POST",
+      headers:{"content-type":"application/json","authorization":"Bearer "+key},
+      body:JSON.stringify({model,messages:[{role:"system",content:sys},...tutorHist]})
+    });
+    if(!r.ok) throw new Error((await r.json()).error?.message||r.status);
+    const j=await r.json(); return j.choices[0].message.content;
+  }
+}
+
+boot();
+</script>
+</body>
+</html>

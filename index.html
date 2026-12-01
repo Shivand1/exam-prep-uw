@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ECE 150 Study Guides · Chapters 2–6</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<div class="topbar"><div class="inner">
+  <a class="brand" href="index.html">ECE&nbsp;150 <span>Study Guides</span></a>
+  <a href="ch2-pointers.html">2 · Pointers</a>
+  <a href="ch3-algorithms.html">3 · Algorithms</a>
+  <a href="ch4-classes.html">4 · Classes</a>
+  <a href="ch5-linked-lists.html">5 · Linked Lists</a>
+  <a href="ch6-inheritance.html">6 · Inheritance</a>
+  <a href="practice-questions.html">Practice</a>
+</div></div>
+
+<div class="wrap">
+
+  <a href="app.html" style="display:block;text-decoration:none;margin:20px 0 6px;padding:18px 22px;border:1px solid var(--accent);border-radius:14px;background:linear-gradient(135deg,rgba(110,168,254,.14),rgba(155,140,255,.12))">
+    <div style="font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent-2);font-weight:700">New · full four-course app</div>
+    <div style="font-size:22px;font-weight:800;color:var(--ink);margin:4px 0 3px">🚀 Open the Exam Prep app →</div>
+    <div style="color:var(--ink-soft);font-size:14.5px">All four courses — ECE&nbsp;150, ECE&nbsp;105, MATH&nbsp;115, MATH&nbsp;117 — with study guides, in-depth explanations, 689 randomized practice questions, and an AI tutor. This page below is the original ECE&nbsp;150-only guide.</div>
+  </a>
+
+  <header class="hero">
+    <div class="eyebrow">Fundamentals of Programming · C++</div>
+    <h1>ECE&nbsp;150 Final Exam Study Guides</h1>
+    <p class="lead">Everything you need from <strong>Chapters 2 through 6</strong>, explained from the ground up — built straight from the official lecture slides, and checked against three past finals.</p>
+    <p>Written for someone who wants to <em>actually understand</em> it, not just memorize it. Every idea gets a plain-language explanation, a real code example from the course, and the traps that catch people on the exam.</p>
+  </header>
+
+  <h2 id="start">How to use this</h2>
+  <p>Read the chapters in order — each one builds on the last. Pointers (Ch&nbsp;2) are the foundation for everything after them: dynamic arrays, classes that hold arrays, linked lists, and inheritance all stand on top of pointers. If one topic feels shaky, go back; the later ones will stay shaky too.</p>
+
+  <div class="box key">
+    <span class="box-title">The one chain that ties the whole course together</span>
+    <p><strong>Address → pointer → <code>new</code>/<code>delete</code> → a class that owns memory → a chain of those classes (linked list) → a family of those classes (inheritance).</strong> Keep that chain in your head and nothing in Chapters 2–6 is really "new" — it's the same idea growing up.</p>
+  </div>
+
+  <h2 id="chapters">The chapters</h2>
+  <div class="grid">
+    <a class="card" href="ch2-pointers.html">
+      <div class="num">CHAPTER 2</div>
+      <div class="title">Addresses &amp; Pointers</div>
+      <div class="desc">Where data lives in memory, how to point at it, and how to ask the computer for memory while the program runs (<code>new</code> / <code>delete</code>). Plus the three classic bugs: wild, dangling, and leaked pointers.</div>
+    </a>
+    <a class="card" href="ch3-algorithms.html">
+      <div class="num">CHAPTER 3</div>
+      <div class="title">Algorithms</div>
+      <div class="desc">Searching (linear &amp; binary), sorting (selection, insertion, merge), and recursion — a function that calls itself. The "how do I actually solve a problem" chapter.</div>
+    </a>
+    <a class="card" href="ch4-classes.html">
+      <div class="num">CHAPTER 4</div>
+      <div class="title">Classes</div>
+      <div class="desc">Bundling data together and protecting it. Constructors, destructors, member functions, operator overloading, exceptions, and the big one for memory-owning classes: copy &amp; assignment.</div>
+    </a>
+    <a class="card" href="ch5-linked-lists.html">
+      <div class="num">CHAPTER 5</div>
+      <div class="title">Linked Lists</div>
+      <div class="desc">A chain of nodes, each pointing to the next. Push/pop at the front and back, walking the list, and never leaking a node.</div>
+    </a>
+    <a class="card" href="ch6-inheritance.html">
+      <div class="num">CHAPTER 6</div>
+      <div class="title">Inheritance &amp; Polymorphism</div>
+      <div class="desc">Building one class on top of another, and the magic trick where the <em>right</em> function gets called automatically through a base-class pointer.</div>
+    </a>
+    <a class="card" href="practice-questions.html">
+      <div class="num">PRACTICE</div>
+      <div class="title">Original Exam Questions</div>
+      <div class="desc">20 brand-new questions I wrote to match the style and difficulty of the real finals — <strong>not</strong> copied from them. Full worked solutions included.</div>
+    </a>
+  </div>
+
+  <h2 id="exam">What the final actually looks like</h2>
+  <p>I read three past ECE&nbsp;150 finals (terms 1229, 1239, 1249) to see what gets asked. Here's the honest pattern so you know where to spend your time:</p>
+
+  <table>
+    <tr><th>Topic area</th><th>How it shows up on the final</th><th>Roughly how often</th></tr>
+    <tr><td><strong>Bit manipulation</strong> (Ch&nbsp;1, but heavily tested)</td><td>Write a function to read/set/flip bits, count bit pairs, find the leading 1-bit, interleave two numbers' bits.</td><td>Almost always Q1</td></tr>
+    <tr><td><strong>Array functions</strong></td><td>Symmetric difference, max common entry, partition by a condition, rounding, a running "scan" sum.</td><td>2–3 questions</td></tr>
+    <tr><td><strong>Sorting &amp; searching</strong> (Ch&nbsp;3)</td><td>Modify selection sort, write a ternary search, de-duplicate while sorting.</td><td>1–2 questions</td></tr>
+    <tr><td><strong>Recursion</strong> (Ch&nbsp;3)</td><td>Implement a recursive math formula, then re-do it without recursion; <strong>draw the call stack</strong> of a recursive call.</td><td>Very common</td></tr>
+    <tr><td><strong>Pointers / dynamic memory</strong> (Ch&nbsp;2)</td><td>"List all the bugs in this code," explain wild/dangling/leak, <code>new</code> inside a function with a reference parameter.</td><td>1–2 questions</td></tr>
+    <tr><td><strong>Classes with arrays</strong> (Ch&nbsp;4)</td><td>Write a <code>Matrix</code> class (one array, <code>operator()</code>, constructor, destructor, copy constructor, <code>*=</code>).</td><td>Nearly guaranteed</td></tr>
+    <tr><td><strong>Linked lists</strong> (Ch&nbsp;5)</td><td>Write a member function that walks the list and deletes/merges/inserts nodes without leaking. Sorted insert, circular-list destructor, "clear the middle."</td><td>1–2 questions</td></tr>
+    <tr><td><strong>Inheritance &amp; polymorphism</strong> (Ch&nbsp;6)</td><td>"What does this print?" with <code>virtual</code> vs non-<code>virtual</code> through base-class pointers; true/false about inheritance rules.</td><td>1 question + a T/F</td></tr>
+  </table>
+
+  <div class="box exam">
+    <span class="box-title">Biggest takeaway from the real finals</span>
+    <p>The exam rewards <strong>writing correct C++ that manages memory</strong> and <strong>tracing code by hand</strong> (call stacks, "what does this print"). It is <em>not</em> a definitions quiz. Every practice question in this pack is built to drill exactly those two skills.</p>
+  </div>
+
+  <h2 id="scope">A note on scope</h2>
+  <p>I deliberately skipped everything marked <em>"optional — not on final"</em> on the course page (the extra algorithm topics 3.9–3.26, the character-set class, templates, iterators, etc.). Chapters 2–6 below are the required material that ends the course, exactly as the lecture page lays it out.</p>
+
+  <div class="footer">
+    Built from the ECE&nbsp;150 lecture slides by D.&nbsp;W.&nbsp;Harder, Prof.&nbsp;H.&nbsp;Patel, and Prof.&nbsp;W.&nbsp;Dietl (University of Waterloo). This is a study aid, not an official course document. Code examples are reproduced from the course slides for study.
+  </div>
+
+</div>
+</body>
+</html>

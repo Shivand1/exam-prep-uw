@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ch 6 · Inheritance &amp; Polymorphism · ECE 150</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<div class="topbar"><div class="inner">
+  <a class="brand" href="index.html">ECE&nbsp;150 <span>Study Guides</span></a>
+  <a href="ch2-pointers.html">2 · Pointers</a>
+  <a href="ch3-algorithms.html">3 · Algorithms</a>
+  <a href="ch4-classes.html">4 · Classes</a>
+  <a href="ch5-linked-lists.html">5 · Linked Lists</a>
+  <a href="ch6-inheritance.html">6 · Inheritance</a>
+  <a href="practice-questions.html">Practice</a>
+</div></div>
+
+<div class="wrap">
+
+  <header class="hero">
+    <span class="section-tag">Chapter 6</span>
+    <h1>Inheritance &amp; Polymorphism</h1>
+    <p class="lead">Build a new class on top of an existing one, reusing everything it already does — and let the right function get called automatically, even through a base-class pointer. The final chapter, and a guaranteed "what does this print?" question on the exam.</p>
+  </header>
+
+  <div class="toc">
+    <div class="toc-title">On this page</div>
+    <ul>
+      <li><a href="#why">1. Why inherit?</a></li>
+      <li><a href="#derive">2. Deriving a class</a></li>
+      <li><a href="#three">3. Three ways to treat a function</a></li>
+      <li><a href="#ctor">4. Constructors call the base first</a></li>
+      <li><a href="#protected">5. private vs protected</a></li>
+      <li><a href="#abstract">6. Abstract classes (= 0)</a></li>
+      <li><a href="#poly">7. Polymorphism — the magic</a></li>
+      <li><a href="#virtual">8. virtual: the make-or-break keyword</a></li>
+      <li><a href="#exceptions">9. The exception hierarchy</a></li>
+      <li><a href="#trace">10. How to trace "what does this print?"</a></li>
+      <li><a href="#cheatsheet">11. Cheat sheet</a></li>
+    </ul>
+  </div>
+
+  <!-- 1 -->
+  <h2 id="why">1. Why inherit?</h2>
+  <p>The whole course preaches <em>reuse</em>. Within a function, you reuse code by calling helper functions. But what if two whole <em>classes</em> are nearly identical — one is just an extended version of the other?</p>
+  <p>Example from Chapter 5: a plain <code>Linked_list</code>, a <code>Sized_linked_list</code> (adds a size counter), and a <code>Tailed_linked_list</code> (adds a tail pointer). Most of their code is <em>identical</em> — only a few functions differ:</p>
+  <table>
+    <tr><th>Member function</th><th>In the sized version…</th></tr>
+    <tr><td><code>empty</code>, <code>front</code>, <code>clear</code></td><td>No change — reuse as-is.</td></tr>
+    <tr><td><code>size</code></td><td>Completely replaced (just return the counter).</td></tr>
+    <tr><td><code>push_front</code>, <code>pop_front</code></td><td>Do the same as before, <em>plus</em> update the counter.</td></tr>
+  </table>
+  <div class="box idea">
+    <span class="box-title">Inheritance in one sentence</span>
+    <p><strong>Inheritance</strong> lets a new class (the <em>derived</em> class) start as a complete copy of an existing class (the <em>base</em> class), then selectively keep, extend, or replace parts of it — and add new parts of its own. "A sized linked list <em>is a</em> linked list."</p>
+  </div>
+
+  <!-- 2 -->
+  <h2 id="derive">2. Deriving a class</h2>
+  <p>Write <code>: public BaseClass</code> after the derived class's name. You only re-declare the functions you intend to change or add. For inheritance to work properly, the base class marks its functions <code>virtual</code> (more on that in §8), and the derived class marks its replacements <code>override</code>.</p>
+  <pre><code><span class="k">class</span> <span class="t">Sized_linked_list</span> : <span class="k">public</span> <span class="t">Linked_list</span> {
+    <span class="k">public</span>:
+        <span class="t">Sized_linked_list</span>();
+        <span class="k">virtual</span> std::size_t size() <span class="k">const</span> <span class="k">override</span>;             <span class="c">// replace</span>
+        <span class="k">virtual</span> <span class="k">void</span> push_front( <span class="t">double</span> new_value ) <span class="k">override</span>;    <span class="c">// extend</span>
+        <span class="k">virtual</span> <span class="k">void</span> pop_front() <span class="k">override</span>;                      <span class="c">// extend</span>
+    <span class="k">private</span>:
+        std::size_t list_size_;                              <span class="c">// new member variable</span>
+};</code></pre>
+  <div class="box analogy">
+    <span class="box-title">The "is-a" relationship, drawn</span>
+    <div class="diagram" style="margin-top:8px">
+      <div class="node">Linked_list</div>
+    </div>
+    <div style="text-align:center;color:var(--muted)">▲ &nbsp;&nbsp;&nbsp; ▲</div>
+    <div class="diagram">
+      <div class="node">Sized_linked_list</div>
+      <div class="node">Tailed_linked_list</div>
+    </div>
+    <p style="margin-top:8px">The arrows point from derived <em>up</em> to base. Both derived classes "are" linked lists, and share the base's code.</p>
+  </div>
+
+  <!-- 3 -->
+  <h2 id="three">3. Three things a derived class can do with a base function</h2>
+  <table>
+    <tr><th>Choice</th><th>How</th><th>Example</th></tr>
+    <tr><td><strong>Keep it</strong></td><td>Don't re-declare it at all.</td><td><code>empty()</code>, <code>front()</code></td></tr>
+    <tr><td><strong>Extend it</strong></td><td>Re-declare it, call the base version with <code>Base::func()</code>, then add your bit.</td><td><code>push_front</code> (call base, then <code>++list_size_</code>)</td></tr>
+    <tr><td><strong>Completely replace it</strong></td><td>Re-declare and write a whole new body.</td><td><code>size()</code> (just return the counter)</td></tr>
+  </table>
+  <pre><code><span class="c">// EXTEND: do what the base does, then a little more</span>
+<span class="k">void</span> <span class="t">Sized_linked_list</span>::push_front( <span class="t">double</span> new_value ) {
+    <span class="t">Linked_list</span>::push_front( new_value );   <span class="c">// call the BASE version</span>
+    ++list_size_;                           <span class="c">// then add the new behaviour</span>
+}
+
+<span class="c">// REPLACE: ignore the base entirely</span>
+std::size_t <span class="t">Sized_linked_list</span>::size() <span class="k">const</span> {
+    <span class="k">return</span> list_size_;
+}</code></pre>
+  <div class="box key">
+    <span class="box-title">Calling the base version: <code>Base::function()</code></span>
+    <p>Inside a derived function, <code>Linked_list::push_front(v)</code> means "run the base class's push_front." Without the <code>Linked_list::</code> prefix, you'd call <em>yourself</em> forever (infinite recursion). This <code>Base::</code> trick is how you "extend" instead of "replace."</p>
+  </div>
+
+  <!-- 4 -->
+  <h2 id="ctor">4. Constructors: the base is built first</h2>
+  <p>A derived object contains a base object inside it, so the base part must be constructed first. The derived constructor's initializer list calls the base constructor before initializing its own members:</p>
+  <pre><code><span class="t">Sized_linked_list</span>::<span class="t">Sized_linked_list</span>():
+    <span class="t">Linked_list</span>{},        <span class="c">// 1. build the base part (with args if needed)</span>
+    list_size_{ <span class="n">0</span> } {       <span class="c">// 2. then initialize the derived's own members</span>
+    <span class="c">// body</span>
+}</code></pre>
+
+  <!-- 5 -->
+  <h2 id="protected">5. <code>private</code> is too strict — meet <code>protected</code></h2>
+  <p>A derived class <em>cannot</em> see the base class's <code>private</code> members — they're private to everyone, including children. But <code>Tailed_linked_list</code> needs the base's <code>p_list_head_</code>. The third access level solves this:</p>
+  <table>
+    <tr><th>Label</th><th>Who can access it</th></tr>
+    <tr><td><code>public</code></td><td>Everyone.</td></tr>
+    <tr><td><code>protected</code></td><td>The class itself <em>and its derived classes</em> — but not outside users.</td></tr>
+    <tr><td><code>private</code></td><td>Only the class itself (not even derived classes).</td></tr>
+  </table>
+  <div class="box key">
+    <span class="box-title">Two ways to give a child access</span>
+    <ul style="margin:4px 0 0">
+      <li><strong>Easy but looser:</strong> change the member variable from <code>private</code> to <code>protected</code>. Now derived classes can read <em>and write</em> it directly.</li>
+      <li><strong>Safer:</strong> keep the variable <code>private</code>, but add a <code>protected</code> getter function (e.g. <code>Node *p_list_head() const;</code>). Children can <em>read</em> it but not change it — more control.</li>
+    </ul>
+  </div>
+
+  <!-- 6 -->
+  <h2 id="abstract">6. Abstract classes — a class you can't create directly</h2>
+  <p>Sometimes a base class is just an <em>idea</em> that shouldn't exist on its own. The slides' example: a GUI has <code>Frame</code> windows and <code>Dialog</code> windows. They share a lot (title text, colours, a <code>display()</code> function), so you factor the common parts into a base <code>Window</code> class. But a bare "Window" is meaningless — you'd never create one; you create a Frame or a Dialog.</p>
+  <p>Make a function <strong>pure virtual</strong> by setting it <code>= 0</code>. That makes the whole class <strong>abstract</strong> — it cannot be instantiated, and any derived class <em>must</em> provide a real version of that function to be usable.</p>
+  <pre><code><span class="k">class</span> <span class="t">Window</span> {
+    <span class="k">public</span>:
+        <span class="k">virtual</span> Return_type display() = <span class="n">0</span>;   <span class="c">// pure virtual → Window is abstract</span>
+};</code></pre>
+  <div class="box idea">
+    <span class="box-title">Why abstract classes are powerful: uniformity</span>
+    <p>Put a feature (say, "title text font") in the base <code>Window</code> class <em>once</em>, and <em>both</em> <code>Frame</code> and <code>Dialog</code> get it automatically. Without a shared base, you'd add it to each class separately — and might forget one, annoying users with inconsistent behaviour. One change in the base, shared everywhere.</p>
+  </div>
+  <p>The <code>Widget</code> hierarchy takes it further: an abstract <code>Widget</code> with <code>display() = 0</code>; a <code>Panel</code> holds a list of <code>Widget*</code> and displays each by calling <code>-&gt;display()</code>; check-boxes, sliders, and drop-downs all derive from <code>Widget</code>. The panel doesn't care <em>which</em> widget each is — it just calls <code>display()</code> and the right one runs. That's polymorphism, next.</p>
+
+  <!-- 7 -->
+  <h2 id="poly">7. Polymorphism — the magic trick</h2>
+  <p>Here's the payoff of the whole chapter. <strong>Polymorphism</strong> = these two facts working together:</p>
+  <ol>
+    <li>A base-class <strong>reference or pointer</strong> can refer to a <em>derived</em> object. (A <code>Window*</code> can point at a <code>Frame</code>, because a Frame <em>is a</em> Window.)</li>
+    <li>When you call a <code>virtual</code> member function through that base reference/pointer, C++ runs the <strong>most-derived (actual) version</strong> — even though the variable's type is the base.</li>
+  </ol>
+  <div class="box idea">
+    <span class="box-title">Why this is useful</span>
+    <p>You can keep an array of <code>Window*</code> (or <code>Widget*</code>, or <code>Shape*</code>), loop over it, and call <code>display()</code> on each — and each object draws itself <em>correctly</em> as whatever it really is (frame, dialog, button…), with no <code>if/else</code> checking types. Add a new window type later and the loop doesn't change. One loop, many behaviours — "poly-morph."</p>
+  </div>
+  <pre><code><span class="c">// An array of base-class pointers, each pointing at a different derived object</span>
+<span class="t">A</span> *array[<span class="n">4</span>]{};
+array[<span class="n">0</span>] = <span class="k">new</span> <span class="t">A</span>{};
+array[<span class="n">1</span>] = <span class="k">new</span> <span class="t">B</span>{};   <span class="c">// B derives from A</span>
+array[<span class="n">2</span>] = <span class="k">new</span> <span class="t">C</span>{};   <span class="c">// C derives from A, overrides a()</span>
+array[<span class="n">3</span>] = <span class="k">new</span> <span class="t">D</span>{};
+
+<span class="k">for</span> ( <span class="k">int</span> k{<span class="n">0</span>}; k &lt; <span class="n">4</span>; ++k ) {
+    array[k]-&gt;a();      <span class="c">// each calls the RIGHT a() for its real type</span>
+    <span class="k">delete</span> array[k];
+}</code></pre>
+
+  <!-- 8 -->
+  <h2 id="virtual">8. <code>virtual</code> — the keyword that makes polymorphism happen</h2>
+  <p>This is the single most-tested idea in the chapter's "what does this print?" questions. The rule:</p>
+  <div class="box key">
+    <span class="box-title">The virtual rule</span>
+    <ul style="margin:4px 0 0">
+      <li>If a function is <strong><code>virtual</code></strong> in the base class, then calling it through a base pointer/reference runs the <strong>actual object's</strong> version (the overridden one). → <em>polymorphism works.</em></li>
+      <li>If a function is <strong>NOT virtual</strong>, then calling it through a base pointer/reference runs the <strong>base class's</strong> version — it looks only at the <em>variable's type</em>, not the real object. → <em>no polymorphism.</em></li>
+    </ul>
+  </div>
+  <div class="box exam">
+    <span class="box-title">The exam's favourite side-by-side (finals 1229 &amp; 1239)</span>
+    <p>They show you the same program twice — once with <code>virtual</code> on <code>print()</code>, once without — and ask what each prints when called through <code>A *data[]</code> pointing at <code>A, B, C, D</code> objects.</p>
+    <ul style="margin:6px 0 0">
+      <li><strong>Non-virtual (LEFT):</strong> every call uses <code>A</code>'s version → prints <code>A A A A</code>. (The pointer type is <code>A*</code>, that's all it looks at.)</li>
+      <li><strong>Virtual (RIGHT):</strong> each call uses the real object's version → prints <code>A B C B</code> (where D inherits B's print). <em>This is the concept "Line 1 exercises": polymorphism.</em></li>
+    </ul>
+    <p style="margin-top:6px">Also note: a class with no override of its own (like <code>D : public B</code>) inherits B's version, so a <code>D</code> object prints <code>B</code>.</p>
+  </div>
+  <p>Tracing which function runs: find the <strong>real</strong> type of the object, then walk <em>up</em> the inheritance chain from there to the first class that defines that function. That's the one that runs (for virtual functions).</p>
+
+  <!-- 9 -->
+  <h2 id="exceptions">9. A real inheritance hierarchy you already used: exceptions</h2>
+  <p>The <code>std::exception</code> classes from Chapter 4 are a live example of inheritance and polymorphism:</p>
+  <div class="diagram" style="flex-direction:column;align-items:flex-start;gap:4px">
+    <div><code>std::exception</code> (abstract) </div>
+    <div style="padding-left:24px">├─ <code>std::logic_error</code> → <code>domain_error</code>, <code>invalid_argument</code>, <code>out_of_range</code>, <code>length_error</code></div>
+    <div style="padding-left:24px">└─ <code>std::runtime_error</code> → <code>range_error</code>, <code>overflow_error</code>, <code>underflow_error</code></div>
+  </div>
+  <p>You can derive your <em>own</em> exception (e.g. an <code>int_domain_error</code> that also carries the offending value), overriding <code>what()</code> and calling the base constructor. Then polymorphism means:</p>
+  <ul>
+    <li>A <code>catch (std::domain_error &amp;e)</code> catches your derived <code>int_domain_error</code> too (because it <em>is</em> a domain_error).</li>
+    <li>Even a <code>catch (std::exception &amp;e)</code> catches it — any ancestor type works.</li>
+    <li>When caught as the base type, <code>e.what()</code> still runs <em>your</em> overridden version (it's virtual). But you <em>can't</em> call derived-only functions like <code>e.value()</code> through a base reference — the base type doesn't know about them.</li>
+  </ul>
+  <div class="box key">
+    <span class="box-title">The two exception families, and why</span>
+    <p><strong>logic_error</strong> = the programmer should have caught it (bad argument you could have checked). <strong>runtime_error</strong> = only knowable while running (bad input, a value too big for its type). Choosing the right family is a design decision the exam may ask about.</p>
+  </div>
+
+  <!-- 10 -->
+  <h2 id="trace">10. How to answer "what does this print?"</h2>
+  <p>These questions look scary but are mechanical. Follow this exact procedure:</p>
+  <ol class="steps">
+    <li><strong>For each object, note its REAL type</strong> (what it was created as: <code>A a{}</code> → real type A).</li>
+    <li><strong>For each call, note how it's reached</strong>: directly on the object, or through a base reference/pointer.</li>
+    <li><strong>Is the function virtual?</strong> If NO → run the version belonging to the <em>reference/pointer's declared type</em>. If YES → run the version belonging to the <em>object's real type</em> (walk up the chain to the nearest definition).</li>
+    <li><strong>Write the output line by line, in order.</strong></li>
+  </ol>
+  <div class="box exam">
+    <span class="box-title">Worked mini-example (virtual functions)</span>
+    <p>Given <code>C c{};</code> and <code>A &amp;ar{ c };</code> with everything virtual, where <code>C</code> overrides <code>a()</code> but inherits <code>b()</code> from its parent <code>B</code>:</p>
+    <ul style="margin:6px 0 0">
+      <li><code>ar.a()</code> → real type is C, C overrides <code>a</code> → runs <strong>C::a</strong>.</li>
+      <li><code>ar.b()</code> → real type is C, C didn't override <code>b</code>, walk up to B → runs <strong>B::b</strong> (or whatever the nearest ancestor defines).</li>
+    </ul>
+    <p style="margin-top:6px">The reference being type <code>A&amp;</code> doesn't matter for virtual calls — the <em>real</em> object type wins.</p>
+  </div>
+  <div class="box exam">
+    <span class="box-title">True/false facts the final asks (1249 Q14)</span>
+    <ul style="margin:4px 0 0">
+      <li>✅ A derived class <strong>can add</strong> new member variables and functions. (True)</li>
+      <li>❌ A derived class <strong>cannot remove</strong> members of the base. (False — it keeps them all.)</li>
+      <li>✅ For polymorphism, the function <strong>must be <code>virtual</code> in the base class</strong>. (True)</li>
+      <li>❌ Calling an overridden function does <strong>not</strong> automatically call the base version first. (False — it only calls the base if <em>you</em> explicitly write <code>Base::func()</code>.)</li>
+    </ul>
+  </div>
+
+  <!-- 11 -->
+  <h2 id="cheatsheet">11. Cheat sheet</h2>
+  <table>
+    <tr><th>Term</th><th>Meaning</th></tr>
+    <tr><td>Base / derived class</td><td>Base = the original; derived = <code>class D : public Base</code> extends it.</td></tr>
+    <tr><td><code>virtual</code></td><td>Marks a function so the <em>real</em> object's version is called through a base pointer/reference. Needed for polymorphism.</td></tr>
+    <tr><td><code>override</code></td><td>On a derived function; says "I'm replacing a virtual base function" (compiler checks you got it right).</td></tr>
+    <tr><td><code>Base::func()</code></td><td>Explicitly call the base version — used to "extend" instead of "replace."</td></tr>
+    <tr><td><code>protected</code></td><td>Accessible by the class and its derived classes, but not outside users.</td></tr>
+    <tr><td>Pure virtual <code>= 0</code></td><td>Makes a function have no base body → the class is <strong>abstract</strong> (can't be instantiated).</td></tr>
+    <tr><td>Polymorphism</td><td>One base pointer/reference, many actual behaviours — the right virtual function runs automatically.</td></tr>
+  </table>
+  <div class="box key">
+    <span class="box-title">The one thing to never forget</span>
+    <p><strong>No <code>virtual</code> → no polymorphism.</strong> Through a base pointer, a non-virtual function always runs the base version regardless of the real object. Virtually every "what does this print?" question hinges on spotting whether <code>virtual</code> is there.</p>
+  </div>
+
+  <div class="pager">
+    <a href="ch5-linked-lists.html"><span class="dir">← Previous</span> Chapter 5 · Linked Lists</a>
+    <a class="nxt" href="practice-questions.html"><span class="dir">Next →</span> Practice Questions</a>
+  </div>
+
+  <div class="footer">ECE&nbsp;150 Study Guide · Chapter 6 of 6. Code examples reproduced from the course lecture slides for study.</div>
+
+</div>
+</body>
+</html>
